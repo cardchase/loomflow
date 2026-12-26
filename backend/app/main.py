@@ -19,8 +19,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 load_dotenv()
 
+from app.paths import DATA_DIR, FRONTEND_DIST, ensure_dirs  # noqa: E402
+
+# The Windows app is replaced by every update, so its settings live next to your files instead.
+load_dotenv(os.path.join(DATA_DIR, ".env"))
+
 from app.controller.service import controller  # noqa: E402
-from app.paths import FRONTEND_DIST, ensure_dirs  # noqa: E402
 from app.registry import list_tools  # noqa: E402
 from app.routers import assistant, files, google, runs, workflows  # noqa: E402
 from app.routers.controller import router as controller_router  # noqa: E402

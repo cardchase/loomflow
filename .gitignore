@@ -10,6 +10,9 @@ venv/
 node_modules/
 frontend/dist/
 
+# The Windows installer
+/build/
+
 # Your own files: data, results, schedules, sign-ins and backups
 backend/uploads/*
 !backend/uploads/customers.csv

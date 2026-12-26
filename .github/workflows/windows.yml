@@ -1,0 +1,100 @@
+# Tests Loomflow on Windows and builds the installer. Pushing a tag such as v1.5.0 also publishes it as a release.
+name: Windows
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["backend/**", "frontend/**", "packaging/**", "run.ps1", ".github/workflows/windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: Start script and tests
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: backend/requirements*.txt }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+
+      - name: Start Loomflow with run.ps1
+        shell: powershell
+        run: |
+          $Script = Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -File run.ps1 -Port 8200" -PassThru -NoNewWindow
+          $Up = $false
+          for ($i = 0; $i -lt 300 -and -not $Up -and -not $Script.HasExited; $i++) {
+            Start-Sleep 2
+            try { $Up = (Invoke-RestMethod http://127.0.0.1:8200/api/health).status -eq "active" } catch { }
+          }
+          if ($Up) { $Page = Invoke-WebRequest http://127.0.0.1:8200/ -UseBasicParsing; $Up = $Page.Content -like '*id="root"*' }
+          taskkill.exe /PID $Script.Id /T /F | Out-Null
+          if (-not $Up) { throw "run.ps1 did not start Loomflow" }
+          exit 0
+
+      - name: Engine tests
+        working-directory: backend
+        run: |
+          venv\Scripts\python -m pip install --quiet --disable-pip-version-check -r requirements-dev.txt
+          venv\Scripts\python -m pytest -n 4 -q
+
+      - name: Browser tests
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        env:
+          PYTHON: ${{ github.workspace }}\backend\venv\Scripts\python.exe
+        run: |
+          npx playwright install chromium
+          npm run e2e
+
+  installer:
+    name: Installer
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+
+      - name: Build
+        run: .\packaging\windows\build.ps1
+
+      - uses: actions/upload-artifact@v7
+        with: { name: loomflow-windows, path: build/release, compression-level: 0, retention-days: 14 }
+
+      - name: Install, use, update and uninstall
+        run: .\packaging\windows\test_release.ps1
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: screenshots, path: build/screenshots, if-no-files-found: ignore, retention-days: 14 }
+
+  release:
+    name: Publish the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [tests, installer]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: loomflow-windows, path: release }
+      - name: Publish
+        run: |
+          version=$(jq -r .version frontend/package.json)
+          [ "$TAG" = "v$version" ] || { echo "The tag is $TAG but frontend/package.json says $version"; exit 1; }
+          (cd release && sha256sum -c SHA256SUMS.txt)
+          gh release create "$TAG" release/* --verify-tag --title "Loomflow $version" --notes-file packaging/release-notes.md

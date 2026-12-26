@@ -13,7 +13,20 @@
 
 Loomflow is inspired by Alteryx. Drag in a file, a database table or a cloud bucket, clean it, join it, analyse it, and save or chart the result. You can see the rows at every step, and no code is needed. When you do want code, there is a Python tool.
 
-## Start
+## Get Loomflow
+
+**On Windows 10 or 11**, download [the latest release](https://github.com/cardchase/loomflow/releases/latest). Nothing else has to be installed.
+
+- `Loomflow-…-Setup.exe` installs Loomflow for you, without an administrator, and adds it to the Start menu.
+- `Loomflow-…-Portable.zip` needs no installation. Unpack it and open `Loomflow.exe`.
+
+Loomflow opens in your browser and stays next to the clock while it runs. Right-click its icon to open your files, read the log or quit. The files are not signed, so Windows may say "Windows protected your PC". Choose **More info**, then **Run anyway**.
+
+Your files are in `%LOCALAPPDATA%\Loomflow`. Updating or uninstalling Loomflow leaves them alone.
+
+**On macOS and Linux**, or to work on the code, start it from the source.
+
+## Start from the source
 
 You need [Python 3.11 or newer](https://www.python.org/downloads/) and [Node.js 22 or newer](https://nodejs.org/).
 
@@ -82,14 +95,14 @@ On a Mac, use `Cmd` instead of `Ctrl`.
 
 ## Settings
 
-Set these as environment variables, or in a file called `backend/.env`.
+Set these as environment variables, or in a file called `backend/.env`. For the Windows app, put the `.env` file in `%LOCALAPPDATA%\Loomflow`. `PORT` has to be an environment variable there.
 
 | Name | What it does | Usual value |
 | --- | --- | --- |
 | `PORT` | The port to use | `8000` |
 | `HOST` | The address to listen on | `127.0.0.1` |
 | `LOOMFLOW_ALLOWED_HOSTS` | Extra host names people may use to reach it, separated by commas | none |
-| `LOOMFLOW_DATA_DIR` | Where uploads, results, saved workflows and schedules are kept | `backend` |
+| `LOOMFLOW_DATA_DIR` | Where uploads, results, saved workflows and schedules are kept. Not read from the `.env` file of the Windows app | `backend`, or `%LOCALAPPDATA%\Loomflow` |
 | `GEMINI_API_KEY` | For the AI assistant and the Gemini tools | none |
 
 Reading images with a model on your own graphics card needs extra packages: `pip install -r backend/requirements-local-ai.txt`. Reading Microsoft Access files needs Windows and Microsoft's Access driver.
@@ -111,6 +124,8 @@ LOOMFLOW_TEST_SERVICES=1 pytest tests/test_connectors.py
 # Browser tests
 cd frontend && npx playwright install chromium && npm run e2e
 ```
+
+The Windows installer is described in [packaging/windows](packaging/windows/README.md).
 
 ## Where it is heading
 
