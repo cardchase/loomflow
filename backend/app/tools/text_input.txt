@@ -1,9 +1,0 @@
-Text Input Node
-
-Allows manual injection of raw text/markdown into the pipeline as a new dataset.
-
-Parameters:
-- textContent (Text): The raw multi-line string content to inject.
-- columnName (String): The name of the column that will hold this text (default: 'Text').
-
-Schema Output: Yields a single-row DataFrame with the configured column name.

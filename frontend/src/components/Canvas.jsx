@@ -3,7 +3,7 @@ import { Background, BaseEdge, EdgeLabelRenderer, getBezierPath, getSmoothStepPa
 import {
   Box, BoxSelect, ClipboardPaste, Copy, DatabaseZap, Eraser, Hand, LayoutGrid, Map as MapIcon, Maximize, Minus, Paintbrush, PaintBucket, Plus, Redo2, Scissors, ScanSearch, SquareDashedMousePointer, Trash2, Undo2, X,
 } from 'lucide-react'
-import { isTool, makesLoop, visibleGraph } from '../lib/graph'
+import { fitOptions, isTool, makesLoop, visibleGraph } from '../lib/graph'
 import { useStore, useTab } from '../store'
 import { CommentNode, ContainerNode, ToolNode } from './nodes'
 import { IconButton } from './ui'
@@ -85,7 +85,7 @@ export function Canvas() {
         key={tabId} nodes={shown.nodes} edges={shown.edges} nodeTypes={types} edgeTypes={edgeTypes} colorMode={settings.theme} onInit={(f) => { flow.current = f; setFlow(f) }}
         onNodesChange={changeNodes} onEdgesChange={changeEdges} onConnect={addWire} isValidConnection={valid} onDelete={onDelete}
         onNodeDragStart={remember} onSelectionDragStart={remember} onNodeDragStop={(_, __, moved) => settle(moved.map((n) => n.id))} onSelectionDragStop={(_, moved) => settle(moved.map((n) => n.id))}
-        onMoveEnd={(_, v) => setViewport(tabId, v)} {...(viewport ? { defaultViewport: viewport } : { fitView: true, fitViewOptions: { padding: 0.2, maxZoom: 1 } })}
+        onMoveEnd={(_, v) => setViewport(tabId, v)} {...(viewport ? { defaultViewport: viewport } : { fitView: true, fitViewOptions: fitOptions(settings.minimap) })}
         panOnDrag={mode === 'pan' ? [0, 1, 2] : [1, 2]} selectionOnDrag={mode === 'select'} selectionMode={SelectionMode.Partial} multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
         deleteKeyCode={['Delete', 'Backspace']} minZoom={0.15} maxZoom={2.5} connectionRadius={34} elevateNodesOnSelect={false} zoomOnDoubleClick={false} nodeDragThreshold={3}
         aria-label="Workflow canvas"
@@ -149,7 +149,7 @@ function ZoomBar() {
     <div className="zoom-bar" role="toolbar" aria-label="View">
       <IconButton icon={Plus} title="Zoom in" onClick={() => flow?.zoomIn({ duration: 150 })} />
       <IconButton icon={Minus} title="Zoom out" onClick={() => flow?.zoomOut({ duration: 150 })} />
-      <IconButton icon={ScanSearch} title="Show the whole workflow" onClick={() => flow?.fitView({ duration: 300, padding: 0.2, maxZoom: 1.1 })} />
+      <IconButton icon={ScanSearch} title="Show the whole workflow" onClick={() => flow?.fitView({ duration: 300, ...fitOptions(minimap) })} />
       <IconButton icon={MapIcon} title={minimap ? 'Hide the map' : 'Show the map'} active={minimap} onClick={() => setSettings({ minimap: !minimap })} />
       <IconButton icon={Maximize} title="Full screen" onClick={full} />
     </div>

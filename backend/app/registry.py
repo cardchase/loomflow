@@ -51,6 +51,38 @@ def get_class(node_type: str) -> Optional[Type[BaseNode]]:
     return NODE_CLASSES.get(node_type) or sandbox_classes().get(node_type)
 
 
+def _notes(cls: Type[BaseNode]) -> str:
+    """Extra help for a tool: a .txt file next to its .py file."""
+    source = getattr(sys.modules.get(cls.__module__), "__file__", None)
+    path = os.path.splitext(source)[0] + ".txt" if source else ""
+    if not os.path.exists(path):
+        return ""
+    with open(path, encoding="utf-8") as handle:
+        return handle.read().strip()
+
+
+def help_text(manifest: Dict[str, Any], notes: str = "") -> str:
+    """The help shown for a tool. It is made from the manifest, so it always matches the settings."""
+    parts = []
+    for title, ports in (("Inputs", manifest["inputs"]), ("Outputs", manifest["outputs"])):
+        if len(ports) > 1 or any(p.get("optional") or p.get("multiple") for p in ports):
+            parts.append(f"{title}\n" + "\n".join(
+                "- " + (f"{p['short']}: " if p.get("short") else "") + p.get("label", p["id"]) + (" (optional)" if p.get("optional") else "")
+                + (" (takes several wires)" if p.get("multiple") else "") for p in ports))
+    settings = []
+    for f in manifest.get("ui_schema", []):
+        if f.get("type") in ("help_text", "display_only", "trigger") or not f.get("label"):
+            continue
+        options = [str(o.get("label", o.get("value"))) if isinstance(o, dict) else str(o) for o in f.get("options", [])]
+        line = f"- {f['label']}" + (f": {f['help']}" if f.get("help") else "")
+        if 1 < len(options) <= 20:
+            line += ("" if line.endswith(".") else ".") + f" Choose from: {', '.join(o.rstrip(' ,;|') if len(o) > 2 else o for o in options)}."
+        settings.append(line)
+    if settings:
+        parts.append("Settings\n" + "\n".join(settings))
+    return "\n\n".join([p for p in parts + [notes] if p])
+
+
 def describe(node_id: str, cls: Type[BaseNode], sandbox: bool = False) -> Dict[str, Any]:
     """Everything the interface needs to show a tool and its settings."""
     manifest = {**cls.MANIFEST, "id": cls.MANIFEST.get("id", node_id)}
@@ -60,11 +92,7 @@ def describe(node_id: str, cls: Type[BaseNode], sandbox: bool = False) -> Dict[s
         f["field"]: f.get("default") for f in manifest.get("ui_schema", [])
         if f.get("type") not in ("help_text", "display_only", "trigger")
     } | manifest.get("defaultParams", {})
-    source = getattr(sys.modules.get(cls.__module__), "__file__", None)
-    docs = os.path.splitext(source)[0] + ".txt" if source else ""
-    if docs and os.path.exists(docs):
-        with open(docs, encoding="utf-8") as handle:
-            manifest["extended_description"] = handle.read().strip()
+    manifest["extended_description"] = help_text(manifest, _notes(cls))
     if sandbox:
         manifest["isSandbox"] = True
     return manifest

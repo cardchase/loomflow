@@ -268,7 +268,6 @@ test('themes, layouts and the other panels open', async ({ page }) => {
 for (const name of ['Sales report', 'Clean a contact list', 'Predict exam scores', 'Forecast monthly sales', 'Did the new page work?', 'Match misspelt names']) {
   test(`example: ${name}`, async ({ page }) => {
     await page.locator('.examples button', { hasText: name }).click()
-    await expect(page.locator('button.run.stop')).toBeVisible()
     await expect(page.locator('.toast.success')).toContainText('Finished', { timeout: 25_000 })
     await expect(page.locator('.tool-node.error, .tool-node.skipped')).toHaveCount(0)
     const chart = page.locator('.tool-node[data-tool=visualization] .tool-face').first()

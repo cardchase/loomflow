@@ -3,7 +3,7 @@ import { applyEdgeChanges, applyNodeChanges } from '@xyflow/react'
 import { create } from 'zustand'
 import { api, reportError } from './lib/api'
 import {
-  absolutePosition, arrange, descendants, freeSpot, inputsOf, isTool, labelOf, makeEdge, makesLoop, nextId, NODE_SIZE, outputsOf, parentsFirst, readWorkflow, settleInContainers, sizeOf, writeWorkflow,
+  absolutePosition, arrange, descendants, fitOptions, freeSpot, inputsOf, isTool, labelOf, makeEdge, makesLoop, nextId, NODE_SIZE, outputsOf, parentsFirst, readWorkflow, settleInContainers, sizeOf, writeWorkflow,
 } from './lib/graph'
 
 const HISTORY = 50
@@ -304,7 +304,7 @@ export const useStore = create((set, get) => {
     selectAll: () => patch((t) => ({ nodes: t.nodes.map((n) => ({ ...n, selected: true })) })),
     arrange: () => {
       edit((t) => ({ nodes: arrange(t.nodes, t.edges, get().settings.direction) }))
-      setTimeout(() => get().flow?.fitView({ duration: 350, padding: 0.2, maxZoom: 1.1 }), 60)
+      setTimeout(() => get().flow?.fitView({ duration: 350, ...fitOptions(get().settings.minimap) }), 60)
     },
 
     // -- settings of a tool

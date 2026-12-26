@@ -1,9 +1,0 @@
-Browse Node
-
-Serves as an output diagnostic panel displaying the full dataset records, row counts,
-and columns profile at the target node location.
-
-Parameters:
-- None
-
-Schema Output: - Passes the upstream schema unchanged.

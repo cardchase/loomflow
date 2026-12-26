@@ -231,3 +231,9 @@ export function visibleGraph(nodes, edges) {
     }),
   }
 }
+
+/** How to fit a workflow on the canvas without the bars or the map covering its tools. */
+export const fitOptions = (minimap) => ({
+  maxZoom: 1.1,
+  padding: { top: '80px', bottom: '36px', left: '76px', right: minimap ? '190px' : '60px' },
+})

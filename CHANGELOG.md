@@ -1,5 +1,27 @@
 # Loomflow Developer Notes
 
+## December 26, 2026 - Rebuild
+The engine, the server and the interface were rewritten and tested. Workflows saved with earlier versions still open and run.
+
+### New
+- 33 tools were added, many of them the everyday Alteryx tools that were missing, plus tools for data quality, statistics, prediction and forecasting. See `docs/Nodes_Reference.md`.
+- Connectors for SQL Server, Oracle, Amazon S3 and Azure Blob Storage.
+- Six example workflows with data.
+- Insights: how full each column is and how its values are spread.
+- Schedules in your own time zone, and "Run now" in the background.
+- Joins on several columns, filters with several conditions, and 69 formula functions with suggestions while you type.
+- Undo and redo across every change, folding and switching off containers, a tool search, and a full dark theme.
+
+### Changed
+- `run.sh` and `run.ps1` start one server on port 8000 that also serves the interface. Add `--dev` or `-Dev` for live reloading.
+- Cached results are only reused while the tool and everything before it are unchanged.
+- A tool after a failed one is skipped, rather than marked as failed.
+- The interface no longer loads fonts, charts or the code editor from other websites, so it works without internet.
+- Loomflow refuses requests that come from other websites.
+
+### Tests
+- `backend/tests` covers the tools, engine, connectors and server. `frontend/e2e` covers the interface in a real browser.
+
 ## May 31, 2026 - Summary of Changes
 Today we implemented a significant number of architectural, backend, and UI/UX improvements to Loomflow. The primary focus was on extending the tool ecosystem and refining the canvas interaction model.
 
