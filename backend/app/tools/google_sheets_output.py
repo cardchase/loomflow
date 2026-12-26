@@ -1,174 +1,89 @@
-import os
-import json
-import polars as pl
-from typing import Dict
-from app.tools.base import BaseNode
-from app.tools.file_output import verify_safe_file_path
+from typing import Any, Dict
 
-try:
-    import gspread
-    from google.oauth2.service_account import Credentials
-    from google_auth_oauthlib.flow import InstalledAppFlow
-    from google.auth.transport.requests import Request
-    from google.oauth2.credentials import Credentials as UserCredentials
-except ImportError:
-    gspread = None
+import polars as pl
+
+from app.tools.base import BaseNode, ConfigurationError
+from app.utils import google_auth
+from app.utils.dtypes import flatten_nested
+from app.utils.json_safe import json_safe
+
+BATCH = 5000
+
 
 class GoogleSheetsOutputNode(BaseNode):
-    """
-    Connects to Google Sheets and writes data.
-    Authenticates via a Service Account JSON Key or OAuth 2.0 Desktop Login.
-    """
-
     MANIFEST = {
         "id": "google_sheets_out",
         "name": "Google Sheets Out",
-        "description": "Write datasets directly to Google Sheets.",
+        "description": "Write data to a tab of a Google Sheet. A missing tab is created.",
         "icon": "FileSpreadsheet",
         "category": "cloud",
+        "outputs": [],
         "ui_schema": [
-            {
-                "field": "spreadsheet_id_or_url",
-                "label": "Spreadsheet URL or ID",
-                "type": "text",
-                "default": "",
-                "placeholder": "e.g., https://docs.google.com/spreadsheets/d/1Bxi... or just the ID"
-            },
-            {
-                "field": "worksheet_name",
-                "label": "Worksheet (Tab) Name",
-                "type": "text",
-                "default": "",
-                "placeholder": "e.g., OutputData"
-            },
-            {
-                "field": "write_mode",
-                "label": "Write Mode",
-                "type": "select",
-                "options": ["Overwrite", "Append"],
-                "default": "Overwrite"
-            },
-            {
-                "field": "auth_help",
-                "type": "help_text",
-                "content": "<strong>Authentication Required</strong><br/>To write data to Google Sheets, you must upload your Google Credentials via the <strong>Cloud Connectors</strong> button in the top toolbar first.<br/><br/><strong>Important:</strong> If using a Service Account, remember to open your Google Sheet, click 'Share', and add the Service Account's email address (found in your JSON file) as an Editor."
-            }
-        ]
+            {"field": "spreadsheet_id_or_url", "label": "Sheet Address or ID", "type": "string", "default": "", "placeholder": "https://docs.google.com/spreadsheets/d/..."},
+            {"field": "worksheet_name", "label": "Tab", "type": "google_worksheet", "default": "", "placeholder": "First tab"},
+            {"field": "write_mode", "label": "How to Write", "type": "select", "default": "Overwrite",
+             "options": [{"label": "Replace the tab's contents", "value": "Overwrite"}, {"label": "Add rows at the end", "value": "Append"}]},
+            {"field": "auth_help", "type": "help_text", "content": "Sign in with the cloud button in the top bar. With a service account, "
+                                                                      "also share the sheet with the email address in its key file, as an editor."},
+        ],
     }
 
-    def _get_gspread_client(self):
-        if not gspread:
-            raise ImportError("Required packages are missing. Please run 'pip install gspread google-auth-oauthlib'.")
-            
-        GOOGLE_AUTH_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '.loomflow', 'google_auth'))
-        token_path = os.path.join(GOOGLE_AUTH_DIR, 'token.json')
-        service_account_path = os.path.join(GOOGLE_AUTH_DIR, 'service_account.json')
-        
-        # Output tool requires full write scopes
-        scopes = ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive']
-        
-        creds = None
-        if os.path.exists(service_account_path):
-            self.log("Authenticating using global Service Account...")
-            creds = Credentials.from_service_account_file(service_account_path, scopes=scopes)
-        elif os.path.exists(token_path):
-            self.log("Authenticating using global OAuth token...")
-            creds = UserCredentials.from_authorized_user_file(token_path, scopes)
-            if creds and creds.expired and creds.refresh_token:
-                self.log("Refreshing expired OAuth token...")
-                creds.refresh(Request())
-                with open(token_path, 'w') as f:
-                    f.write(creds.to_json())
-                    
-        if creds:
-            import requests
-            import warnings
-            from urllib3.exceptions import InsecureRequestWarning
-            warnings.simplefilter('ignore', InsecureRequestWarning)
-            
-            # ULTIMATE BYPASS: Globally disable SSL verification for all requests.Session calls.
-            # This forces google-auth's internal token refresh to bypass Zscaler.
-            if not getattr(requests.Session, '_loomflow_ssl_patched', False):
-                old_request = requests.Session.request
-                def new_request(self, method, url, **kwargs):
-                    kwargs['verify'] = False
-                    return old_request(self, method, url, **kwargs)
-                requests.Session.request = new_request
-                requests.Session._loomflow_ssl_patched = True
-            
-            client = gspread.authorize(creds)
-            return client
-        else:
-            raise ValueError("Authentication Required: Please upload your Google Credentials in the top toolbar to write to Google Sheets.")
-
-    def execute(self, inputs: Dict[str, pl.DataFrame]) -> pl.DataFrame:
-        if "input" not in inputs:
-            raise ValueError("Google Sheets Output requires an input connection.")
-        df = inputs["input"]
-
-        url_or_id = self.parameters.get("spreadsheet_id_or_url", "").strip()
-        worksheet_name = self.parameters.get("worksheet_name", "").strip()
-        write_mode = self.parameters.get("write_mode", "Overwrite")
-
-        if not url_or_id:
-            raise ValueError("Pending Configuration: Please provide a Spreadsheet URL or ID to begin.")
-
-        # Extract ID if URL is provided
-        spreadsheet_id = url_or_id
-        if "docs.google.com/spreadsheets/d/" in url_or_id:
-            spreadsheet_id = url_or_id.split("/d/")[1].split("/")[0]
-
+    def execute(self, inputs: Dict[str, Any]) -> pl.DataFrame:
+        df = self.input_frame(inputs)
+        if not self.text("spreadsheet_id_or_url"):
+            raise ConfigurationError("Paste the address of a Google Sheet.")
+        sheet_id, tab = google_auth.spreadsheet_id(self.text("spreadsheet_id_or_url")), self.text("worksheet_name")
+        flat = flatten_nested(df)
+        if (flat.height + 1) * max(flat.width, 1) > 10_000_000:
+            raise ConfigurationError("A Google Sheet holds at most 10 million cells and this data has more.")
+        # Numbers stay numbers. RAW stops text such as "=1+1" from turning into a formula.
+        rows = [["" if v is None else json_safe(v) if json_safe(v) is not None else "" for v in row] for row in flat.iter_rows()]
         try:
-            client = self._get_gspread_client()
-            
-            self.log(f"Opening Spreadsheet ID: {spreadsheet_id}")
-            spreadsheet = client.open_by_key(spreadsheet_id)
-            
-            worksheet = None
-            if worksheet_name:
-                try:
-                    worksheet = spreadsheet.worksheet(worksheet_name)
-                    self.log(f"Found existing worksheet: {worksheet_name}")
-                except gspread.exceptions.WorksheetNotFound:
-                    self.log(f"Worksheet '{worksheet_name}' not found. Creating it...")
-                    worksheet = spreadsheet.add_worksheet(title=worksheet_name, rows="100", cols="20")
+            book = google_auth.client().open_by_key(sheet_id)
+            sheet = self._tab(book, tab, flat)
+            if self.text("write_mode", "Overwrite") == "Append":
+                header = sheet.row_values(1)
+                if header:
+                    extra = [c for c in flat.columns if c not in header]
+                    if extra:
+                        raise ConfigurationError(f"Can't add rows: the tab has no column for {', '.join(extra)}.")
+                    at = {c: i for i, c in enumerate(flat.columns)}
+                    rows = [[row[at[h]] if h in at else "" for h in header] for row in rows]
+                else:
+                    rows = [flat.columns] + rows
+                for start in range(0, len(rows), BATCH):
+                    self.check_cancelled()
+                    sheet.append_rows(rows[start:start + BATCH], value_input_option="RAW", table_range="A1")
             else:
-                self.log("No worksheet specified, selecting the first tab.")
-                worksheet = spreadsheet.sheet1
+                rows = [flat.columns] + rows
+                sheet.resize(rows=max(sheet.row_count, len(rows)), cols=max(sheet.col_count, flat.width))
+                # New values go in first and leftovers are cleared last, so a failure never leaves an empty tab.
+                for start in range(0, len(rows), BATCH):
+                    self.check_cancelled()
+                    sheet.update(values=rows[start:start + BATCH], range_name=f"A{start + 1}", value_input_option="RAW")
+                sheet.batch_clear(self._leftovers(sheet, len(rows), flat.width))
+        except ConfigurationError:
+            raise
+        except Exception as exc:
+            raise RuntimeError(google_auth.explain(exc)) from exc
+        self.log(f"Wrote {df.height:,} rows to '{sheet.title}'.")
+        return df
 
-            self.log(f"Converting DataFrame ({len(df)} rows) to list of values...")
-            # Replace nan/nulls with empty strings to avoid JSON errors during upload
-            df_filled = df.fill_null("")
-            # Get headers
-            headers = df_filled.columns
-            # Convert rows to list of lists
-            values = df_filled.rows()
-            
-            # Ensure all values are strings or basic types gspread can handle
-            safe_values = [[str(item) if item is not None else "" for item in row] for row in values]
+    @staticmethod
+    def _tab(book: Any, tab: str, df: pl.DataFrame) -> Any:
+        if not tab:
+            return book.sheet1
+        for sheet in book.worksheets():
+            if sheet.title == tab:
+                return sheet
+        return book.add_worksheet(title=tab, rows=df.height + 1, cols=max(df.width, 1))
 
-            if write_mode == "Overwrite":
-                self.log("Clearing existing worksheet data...")
-                worksheet.clear()
-                self.log("Writing headers and data...")
-                worksheet.update(values=[headers] + safe_values, range_name="A1")
-            elif write_mode == "Append":
-                self.log("Appending data to worksheet...")
-                # If the sheet is completely empty, we should write headers first.
-                if len(worksheet.get_all_values()) == 0:
-                    worksheet.append_row(headers)
-                worksheet.append_rows(safe_values)
-            else:
-                raise ValueError(f"Unknown write mode: {write_mode}")
-
-            self.log(f"Successfully wrote {len(df)} rows to Google Sheets.")
-            return df
-
-        except Exception as e:
-            error_msg = str(e)
-            if "APIError" in error_msg and ("403" in error_msg or "404" in error_msg):
-                raise RuntimeError("Access Denied (403/404): Please ensure the spreadsheet is shared with the Service Account email with Editor access.")
-            elif "APIError" in error_msg and "400" in error_msg and "not be an Office file" in error_msg:
-                raise RuntimeError("Google Sheets API Error: The provided URL points to an uploaded Office file (like .xlsx) rather than a native Google Sheet. Please open the file in Google Drive, click 'File > Save as Google Sheets', and use the URL of the new native sheet.")
-            else:
-                raise RuntimeError(f"Google Sheets Error: {error_msg}")
+    @staticmethod
+    def _leftovers(sheet: Any, rows: int, cols: int) -> list:
+        from gspread.utils import rowcol_to_a1
+        ranges = []
+        if sheet.row_count > rows:
+            ranges.append(f"A{rows + 1}:{rowcol_to_a1(sheet.row_count, sheet.col_count)}")
+        if sheet.col_count > cols:
+            ranges.append(f"{rowcol_to_a1(1, cols + 1)}:{rowcol_to_a1(rows, sheet.col_count)}")
+        return ranges

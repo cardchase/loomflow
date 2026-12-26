@@ -1,6 +1,27 @@
+from typing import Any, Callable, Dict
+
 import polars as pl
-from typing import Dict, Any, List
-from app.tools.base import BaseNode
+
+from app.tools.base import BaseNode, ConfigurationError
+from app.utils.dtypes import cast_expr, is_numeric
+
+NUMERIC_ONLY = {"sum", "mean", "median", "std", "var"}
+
+
+def _join_text(e: pl.Expr) -> pl.Expr:
+    return e.cast(pl.String).drop_nulls().str.join(", ")
+
+
+ACTIONS: Dict[str, Callable[[pl.Expr], pl.Expr]] = {
+    "sum": lambda e: e.sum(), "count": lambda e: e.count(), "count_all": lambda e: e.len(),
+    "count_unique": lambda e: e.drop_nulls().n_unique(), "count_null": lambda e: e.null_count(),
+    "min": lambda e: e.min(), "max": lambda e: e.max(), "mean": lambda e: e.mean(), "median": lambda e: e.median(),
+    "std": lambda e: e.std(), "var": lambda e: e.var(),
+    "first": lambda e: e.first(ignore_nulls=False), "last": lambda e: e.last(ignore_nulls=False),
+    "mode": lambda e: e.drop_nulls().mode(maintain_order=True).first(),
+    "concat": _join_text, "concat_unique": lambda e: _join_text(e.unique(maintain_order=True)),
+}
+
 
 class SummarizeNode(BaseNode):
     MANIFEST = {
@@ -8,108 +29,56 @@ class SummarizeNode(BaseNode):
         "name": "Summarize",
         "category": "transform",
         "icon": "Sigma",
-        "description": "Group by columns and apply aggregate functions (Sum, Count, Min, Max, Mean).",
-        "ui_schema": [
-            {"field": "actions", "type": "summarize_actions", "label": "Summarize Rules", "default": []}
-        ]
+        "description": "Group rows and work out totals, counts, averages and more for each group.",
+        "ui_schema": [{"field": "actions", "type": "summarize_actions", "label": "Summarize Rules", "default": []}],
     }
 
-    def execute(self, inputs: Dict[str, pl.DataFrame]) -> pl.DataFrame:
-        df = inputs.get("input")
-        if df is None:
-            raise ValueError("Awaiting connection: Summarize node requires an incoming data stream.")
-
-        actions = self.parameters.get("actions", [])
-        
-        # Legacy support
+    def execute(self, inputs: Dict[str, Any]) -> pl.DataFrame:
+        df = self.input_frame(inputs)
+        actions = [a for a in (self.param("actions", []) or []) if a.get("column")]
         if not actions:
-            group_by_raw = self.parameters.get("group_by", [])
-            agg_column = self.parameters.get("agg_column", "")
-            agg_function = self.parameters.get("agg_function", "sum")
-            output_name = self.parameters.get("output_name", "Aggregated")
-            
-            if isinstance(group_by_raw, str):
-                group_by_cols = [c.strip() for c in group_by_raw.split(",") if c.strip()]
-            elif isinstance(group_by_raw, list):
-                group_by_cols = [c.strip() for c in group_by_raw if isinstance(c, str) and c.strip()]
-            else:
-                group_by_cols = []
-                
-            for g in group_by_cols:
-                actions.append({"column": g, "action": "group_by", "output": g})
-            if agg_column:
-                actions.append({"column": agg_column, "action": agg_function, "output": output_name})
-
+            actions = [{"column": g, "action": "group_by"} for g in self.columns("group_by")]
+            if self.text("agg_column"):
+                actions.append({"column": self.text("agg_column"), "action": self.text("agg_function", "sum"),
+                                "output": self.text("output_name", "Aggregated")})
         if not actions:
-            self.log("No grouping or aggregation specified. Returning original dataframe.")
+            self.log("No rules yet, so the data passes through unchanged.")
             return df
+        self.require_columns(df, [a["column"] for a in actions])
 
-        group_by_cols = []
-        agg_exprs = []
-
-        from app.tools.base import SchemaCompatibilityError
-
+        groups: Dict[str, str] = {}
+        aggs, names, semantic = [], [], {}
         for rule in actions:
-            col = rule.get("column")
-            action = rule.get("action", "").lower()
-            out = rule.get("output") or f"{action}_{col}"
-            
-            if col not in df.columns:
-                raise SchemaCompatibilityError(f"Summarize error: Column '{col}' not found. Available: {df.columns}")
-
-            col_expr = pl.col(col)
-            
+            col, action = rule["column"], str(rule.get("action") or "group_by").lower()
             if action == "group_by":
-                group_by_cols.append(col)
-            elif action == "sum":
-                agg_exprs.append(col_expr.sum().alias(out))
-            elif action == "count":
-                agg_exprs.append(col_expr.count().alias(out))
-            elif action == "count_unique":
-                agg_exprs.append(col_expr.n_unique().alias(out))
-            elif action == "min":
-                agg_exprs.append(col_expr.min().alias(out))
-            elif action == "max":
-                agg_exprs.append(col_expr.max().alias(out))
-            elif action == "mean":
-                agg_exprs.append(col_expr.mean().alias(out))
-            elif action == "median":
-                agg_exprs.append(col_expr.median().alias(out))
-            elif action == "std":
-                agg_exprs.append(col_expr.std().alias(out))
-            elif action == "var":
-                agg_exprs.append(col_expr.var().alias(out))
-            elif action == "first":
-                agg_exprs.append(col_expr.first().alias(out))
-            elif action == "last":
-                agg_exprs.append(col_expr.last().alias(out))
-            elif action == "concat":
-                agg_exprs.append(col_expr.cast(pl.Utf8).str.join(", ").alias(out))
-            else:
-                raise ValueError(f"Unknown aggregation function: {action}")
+                groups.setdefault(col, rule.get("output") or col)
+                continue
+            if action not in ACTIONS:
+                raise ConfigurationError(f"Unknown summary '{action}'.")
+            out = rule.get("output") or f"{action}_{col}"
+            dtype, expr = df.schema[col], pl.col(col)
+            if action in NUMERIC_ONLY and not is_numeric(dtype) and dtype != pl.Boolean:
+                if dtype != pl.String:
+                    raise ConfigurationError(f"'{col}' is {dtype}, so its {action} can't be worked out.")
+                converted = df.select(cast_expr(expr, dtype, pl.Float64).alias("x"))["x"]
+                if converted.null_count() > df[col].null_count() + int((df[col].str.strip_chars() == "").sum() or 0):
+                    raise ConfigurationError(f"'{col}' holds text, so its {action} can't be worked out. Convert it to a number first.")
+                expr = cast_expr(expr, dtype, pl.Float64)
+            aggs.append(ACTIONS[action](expr).alias(out))
+            names.append(out)
+            if col in self.upstream_semantic_metadata and action in ("sum", "min", "max", "mean", "median", "first", "last", "mode"):
+                semantic[out] = self.upstream_semantic_metadata[col]
+        out_names = list(groups.values()) + names
+        repeated = {n for n in out_names if out_names.count(n) > 1}
+        if repeated:
+            raise ConfigurationError(f"More than one result is called {', '.join(sorted(repeated))}. Give each its own name.")
 
-        # Deduplicate group by columns to preserve order
-        seen = set()
-        group_by_cols = [x for x in group_by_cols if not (x in seen or seen.add(x))]
-
-        self.log(f"Summarizing data. Group by: {group_by_cols}, Aggregations: {len(agg_exprs)}")
-
-        try:
-            if group_by_cols:
-                grouped = df.group_by(group_by_cols, maintain_order=True)
-                if agg_exprs:
-                    res_df = grouped.agg(agg_exprs)
-                else:
-                    # If only group by is specified, essentially a unique/distinct operation
-                    res_df = df.select(group_by_cols).unique(maintain_order=True)
-            else:
-                if agg_exprs:
-                    res_df = df.select(agg_exprs)
-                else:
-                    return df
-
-            self.log(f"Summarize successful. Result has {res_df.height} rows and {res_df.width} columns.")
-            return res_df
-        except Exception as e:
-             self.log(f"Summarize failed: {str(e)}")
-             raise ValueError(f"Summarize operation failed: {str(e)}")
+        if not groups:
+            result = df.select(aggs)
+        elif not aggs:
+            result = df.select(list(groups)).unique(maintain_order=True).rename(groups)
+        else:
+            keys = [pl.col(c).alias(n) for c, n in groups.items()]
+            result = df.group_by(keys, maintain_order=True).agg(aggs)
+        self._semantic_metadata = semantic
+        return result

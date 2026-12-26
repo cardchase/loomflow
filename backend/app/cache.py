@@ -1,354 +1,270 @@
-import threading
-import polars as pl
-from typing import Dict, Any, List
+import datetime as dt
 import json
-import os
+import logging
+import re
+import threading
 from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional
+
+import polars as pl
+
+from app.paths import CACHE_DIR
+from app.utils.json_safe import json_safe, rows_json_safe
+
+logger = logging.getLogger("loomflow")
+
+PREVIEW_ROWS = 100
+_PRIVATE = ("_df", "_ports_df", "_version")
+
+
+def _safe_id(value: str) -> str:
+    """Ids come from the client and end up in file names."""
+    return re.sub(r"[^\w\-]", "_", str(value))[:120] or "default"
+
+
+def _describe(df: Optional[pl.DataFrame], semantic: Dict[str, str]) -> Dict[str, Any]:
+    if df is None:
+        return {"schema": [], "preview": [], "row_count": 0, "column_count": 0}
+    schema = []
+    for name, dtype in df.schema.items():
+        column = {"name": name, "type": str(dtype)}
+        if name in semantic and dtype.is_numeric():
+            column["semantic_type"] = semantic[name]
+        schema.append(column)
+    return {"schema": schema, "preview": rows_json_safe(df.head(PREVIEW_ROWS)), "row_count": df.height, "column_count": df.width}
+
 
 class PipelineCache:
+    """Results, logs and status of one workflow tab."""
+
     def __init__(self, session_id: str = "default"):
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._cache: Dict[str, Dict[str, Any]] = {}
         self._global_logs: List[str] = []
         self._node_statuses: Dict[str, str] = {}
-        self._global_cancel_flag: bool = False
+        self._versions: Dict[str, int] = {}
+        self._version = 0
+        self._global_cancel_flag = False
         self._cancelled_nodes: set = set()
-        self._is_running: bool = False
-        
+        self._is_running = False
         self.session_id = session_id
-        self.cache_dir = Path(f".loomflow_cache/{session_id}")
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self.cache_dir = Path(CACHE_DIR) / _safe_id(session_id)
 
-    def cancel_pipeline(self):
-        with self._lock:
-            self._global_cancel_flag = True
+    # -- running and cancelling
 
-    def cancel_node(self, node_id: str):
+    def try_start(self) -> bool:
+        """Claim the session for a run. False if one is already going."""
         with self._lock:
-            self._cancelled_nodes.add(node_id)
-
-    def reset_cancellations(self):
-        with self._lock:
+            if self._is_running:
+                return False
+            self._is_running = True
             self._global_cancel_flag = False
             self._cancelled_nodes.clear()
-
-    def is_cancelled(self, node_id: str = None) -> bool:
-        with self._lock:
-            if self._global_cancel_flag:
-                return True
-            if node_id and node_id in self._cancelled_nodes:
-                return True
-            return False
-
-    def clear(self):
-        with self._lock:
-            self._cache.clear()
-            self._global_logs.clear()
-            self._node_statuses.clear()
-
-    def clear_except(self, keep_node_ids: List[str]):
-        with self._lock:
-            nodes_to_delete = [k for k in self._cache.keys() if k not in keep_node_ids]
-            for k in nodes_to_delete:
-                del self._cache[k]
-                if k in self._node_statuses:
-                    del self._node_statuses[k]
-            self._global_logs.clear()
-
-    def set_node_result(self, node_id: str, df: Any, duration_ms: float, logs: List[str], semantic_metadata: Dict[str, str] = None, ui_payload: Any = None):
-        with self._lock:
-            import polars as pl
-            if isinstance(df, dict):
-                # Multi-port results mapping: port_name -> pl.DataFrame
-                ports_data = {}
-                for port, port_df in df.items():
-                    if port_df is not None:
-                        preview_df = port_df.head(100)
-                        schema = []
-                        for name, dtype in port_df.schema.items():
-                            col_meta = {"name": name, "type": str(dtype)}
-                            if semantic_metadata and name in semantic_metadata:
-                                col_meta["semantic_type"] = semantic_metadata[name]
-                            schema.append(col_meta)
-                        preview_rows = preview_df.to_dicts()
-                        
-                        import math
-                        def sanitize_nan(val):
-                            if isinstance(val, float) and math.isnan(val):
-                                return None
-                            return val
-                            
-                        preview_rows = [{k: sanitize_nan(v) for k, v in row.items()} for row in preview_rows]
-                        
-                        ports_data[port] = {
-                            "schema": schema,
-                            "preview": preview_rows,
-                            "row_count": port_df.height,
-                            "column_count": port_df.width,
-                            "_df": port_df
-                        }
-                
-                # Default output values derived from the primary port (e.g. "true" or the first available)
-                primary_port = "true" if "true" in ports_data else (list(ports_data.keys())[0] if ports_data else None)
-                primary = ports_data.get(primary_port, {}) if primary_port else {}
-
-                self._cache[node_id] = {
-                    "status": "success",
-                    "schema": primary.get("schema", []),
-                    "preview": primary.get("preview", []),
-                    "row_count": primary.get("row_count", 0),
-                    "column_count": primary.get("column_count", 0),
-                    "duration_ms": duration_ms,
-                    "logs": logs,
-                    "error": None,
-                    "semantic_metadata": semantic_metadata or {},
-                    "ports": {p: {k: v for k, v in data.items() if k != "_df"} for p, data in ports_data.items()},
-                    "_ports_df": {p: data.get("_df") for p, data in ports_data.items()}
-                }
-                self._node_statuses[node_id] = "success"
-            else:
-                # Single-port results
-                # Use ui_payload for the frontend preview if provided, otherwise use the full df
-                serialization_df = ui_payload if ui_payload is not None else df
-                
-                preview_df = serialization_df.head(100) if serialization_df is not None else pl.DataFrame()
-                schema = []
-                if serialization_df is not None:
-                    for name, dtype in serialization_df.schema.items():
-                        col_meta = {"name": name, "type": str(dtype)}
-                        if semantic_metadata and name in semantic_metadata:
-                            col_meta["semantic_type"] = semantic_metadata[name]
-                        schema.append(col_meta)
-                preview_rows = preview_df.to_dicts() if serialization_df is not None else []
-                
-                # Sanitize NaN values to None to prevent FastAPI JSON serialization crashes
-                import math
-                def sanitize_nan(val):
-                    if isinstance(val, float) and math.isnan(val):
-                        return None
-                    return val
-                
-                preview_rows = [{k: sanitize_nan(v) for k, v in row.items()} for row in preview_rows]
-
-                self._cache[node_id] = {
-                    "status": "success",
-                    "schema": schema,
-                    "preview": preview_rows,
-                    "row_count": df.height if df is not None else 0,
-                    "column_count": df.width if df is not None else 0,
-                    "duration_ms": duration_ms,
-                    "logs": logs,
-                    "error": None,
-                    "semantic_metadata": semantic_metadata or {}
-                }
-                self._cache[node_id]["_df"] = df
-                self._node_statuses[node_id] = "success"
-
-    def set_node_partial_result(self, node_id: str, df: Any, logs: List[str] = None):
-        """
-        Updates the cache with a partial result for sequential UI updates.
-        Maintains the node status as 'running'.
-        """
-        if logs is None:
-            logs = []
-        # Leverage existing logic to format schema and previews
-        self.set_node_result(node_id, df, 0, logs)
-        # Revert status to running
-        with self._lock:
-            if node_id in self._cache:
-                self._cache[node_id]["status"] = "running"
-            self._node_statuses[node_id] = "running"
-
-    def set_node_error(self, node_id: str, error_msg: str, duration_ms: float, logs: List[str]):
-        with self._lock:
-            self._cache[node_id] = {
-                "status": "error",
-                "schema": [],
-                "preview": [],
-                "row_count": 0,
-                "column_count": 0,
-                "duration_ms": duration_ms,
-                "logs": logs + [f"Error: {error_msg}"],
-                "error": error_msg,
-                "semantic_metadata": {},
-                "_df": None
-            }
-            self._node_statuses[node_id] = "error"
-
-    def set_node_skipped(self, node_id: str, retain_cache: bool = False):
-        with self._lock:
-            if retain_cache and node_id in self._cache and self._cache[node_id].get("status") in ["success", "skipped"]:
-                # Preserve the cached data but ensure status is skipped
-                self._cache[node_id]["status"] = "skipped"
-                if "logs" not in self._cache[node_id]:
-                    self._cache[node_id]["logs"] = []
-                self._cache[node_id]["logs"].append("Bypassed: Using previously cached data from disabled container.")
-            else:
-                self._cache[node_id] = {
-                    "status": "skipped",
-                    "schema": [],
-                    "preview": [],
-                    "row_count": 0,
-                    "column_count": 0,
-                    "duration_ms": 0,
-                    "logs": ["Bypassed: Data is cached downstream."],
-                    "error": None,
-                    "semantic_metadata": {},
-                    "_df": None
-                }
-            self._node_statuses[node_id] = "skipped"
-
-    def get_node_df(self, node_id: str, port_id: str = "output") -> pl.DataFrame:
-        with self._lock:
-            node_data = self._cache.get(node_id)
-            if not node_data:
-                return None
-            if "_ports_df" in node_data:
-                if port_id == "output" or not port_id:
-                    port_id = "true" if "true" in node_data["_ports_df"] else (list(node_data["_ports_df"].keys())[0] if node_data["_ports_df"] else "")
-                return node_data["_ports_df"].get(port_id)
-            return node_data.get("_df")
-
-    def get_node_result_payload(self, node_id: str) -> Dict[str, Any]:
-        with self._lock:
-            res = self._cache.get(node_id, {}).copy()
-            if "_df" in res:
-                del res["_df"]
-            if "_ports_df" in res:
-                del res["_ports_df"]
-            return res
-
-    def get_all_results(self) -> Dict[str, Dict[str, Any]]:
-        with self._lock:
-            payload = {}
-            for k, v in self._cache.items():
-                node_res = v.copy()
-                if "_df" in node_res:
-                    del node_res["_df"]
-                if "_ports_df" in node_res:
-                    del node_res["_ports_df"]
-                payload[k] = node_res
-            return payload
-
-    def add_global_log(self, message: str):
-        from datetime import datetime
-        ts = datetime.now().strftime("%H:%M:%S")
-        formatted = f"[{ts}] {message}"
-        print(f"[GLOBAL LOG] {formatted}", flush=True)
-        with self._lock:
-            self._global_logs.append(formatted)
-
-    def get_global_logs(self) -> List[str]:
-        with self._lock:
-            return list(self._global_logs)
-
-    def set_node_status(self, node_id: str, status: str):
-        with self._lock:
-            self._node_statuses[node_id] = status
-            if status in ["waiting", "running"]:
-                if node_id in self._cache:
-                    self._cache[node_id]["logs"] = []
+            return True
 
     def get_is_running(self) -> bool:
         with self._lock:
             return self._is_running
 
-    def set_is_running(self, val: bool):
+    def set_is_running(self, val: bool) -> None:
         with self._lock:
             self._is_running = val
 
-    def save_node_to_disk(self, node_id: str):
+    def cancel_pipeline(self) -> None:
         with self._lock:
-            node_data = self._cache.get(node_id)
-            if not node_data or node_data.get("status") != "success":
-                return
-            
-            try:
-                # Extract serializable metadata
-                meta = {k: v for k, v in node_data.items() if k not in ["_df", "_ports_df"]}
-                meta_path = self.cache_dir / f"{node_id}_meta.json"
-                
-                def default_serializer(obj):
-                    from datetime import date, datetime
-                    if isinstance(obj, (datetime, date)):
-                        return obj.isoformat()
-                    raise TypeError(f"Type {type(obj)} not serializable")
-                    
-                with open(meta_path, "w") as f:
-                    json.dump(meta, f, default=default_serializer)
-                    
-                if "_df" in node_data and node_data["_df"] is not None:
-                    df_path = self.cache_dir / f"{node_id}.parquet"
-                    node_data["_df"].write_parquet(str(df_path))
-                    
-                if "_ports_df" in node_data and node_data["_ports_df"]:
-                    for port, df in node_data["_ports_df"].items():
-                        if df is not None:
-                            df_path = self.cache_dir / f"{node_id}_port_{port}.parquet"
-                            df.write_parquet(str(df_path))
-            except Exception as e:
-                print(f"Failed to save disk cache for {node_id}: {e}")
+            # A cancel that arrives after the run ended must not stop the next one.
+            self._global_cancel_flag = self._is_running
 
-    def load_node_from_disk(self, node_id: str) -> bool:
+    def cancel_node(self, node_id: str) -> None:
         with self._lock:
-            meta_path = self.cache_dir / f"{node_id}_meta.json"
-            if not meta_path.exists():
-                return False
-                
-            try:
-                with open(meta_path, "r") as f:
-                    meta = json.load(f)
-                    
-                # load single df
-                df_path = self.cache_dir / f"{node_id}.parquet"
-                if df_path.exists():
-                    meta["_df"] = pl.read_parquet(str(df_path))
-                else:
-                    meta["_df"] = None
-                    
-                # load multi ports
-                if "ports" in meta:
-                    meta["_ports_df"] = {}
-                    for port in meta["ports"].keys():
-                        port_path = self.cache_dir / f"{node_id}_port_{port}.parquet"
-                        if port_path.exists():
-                            meta["_ports_df"][port] = pl.read_parquet(str(port_path))
-                            
-                self._cache[node_id] = meta
-                self._node_statuses[node_id] = meta.get("status", "success")
-                return True
-            except Exception as e:
-                print(f"Failed to load disk cache for {node_id}: {e}")
-                return False
+            if self._is_running:
+                self._cancelled_nodes.add(node_id)
 
-    def get_status_payload(self) -> Dict[str, Any]:
+    def is_cancelled(self, node_id: Optional[str] = None) -> bool:
+        with self._lock:
+            return self._global_cancel_flag or (node_id is not None and node_id in self._cancelled_nodes)
+
+    # -- storing
+
+    def _touch(self, node_id: str) -> None:
+        self._version += 1
+        self._versions[node_id] = self._version
+
+    def clear_except(self, keep_node_ids: Iterable[str]) -> None:
+        with self._lock:
+            keep = set(keep_node_ids)
+            self._cache = {k: v for k, v in self._cache.items() if k in keep}
+            self._node_statuses = {k: v for k, v in self._node_statuses.items() if k in keep}
+            self._global_logs.clear()
+
+    def clear(self) -> None:
+        self.clear_except([])
+
+    def set_node_result(self, node_id: str, data: Any, duration_ms: float, logs: List[str],
+                        semantic_metadata: Optional[Dict[str, str]] = None, status: str = "success") -> None:
+        semantic = semantic_metadata or {}
+        # Previews are built outside the lock, so status polling never waits for them.
+        if isinstance(data, dict):
+            ports_df = {port: df for port, df in data.items() if df is not None}
+            ports = {port: _describe(df, semantic) for port, df in ports_df.items()}
+            primary = next(iter(ports.values()), _describe(None, semantic))
+            entry = {**primary, "ports": ports, "_ports_df": ports_df}
+        else:
+            entry = {**_describe(data, semantic), "_df": data}
+        entry.update(status=status, duration_ms=duration_ms, logs=list(logs), error=None, semantic_metadata=semantic)
+        with self._lock:
+            self._cache[node_id] = entry
+            self._node_statuses[node_id] = status
+            self._touch(node_id)
+
+    def set_node_error(self, node_id: str, error_msg: str, duration_ms: float, logs: List[str]) -> None:
+        with self._lock:
+            self._cache[node_id] = {
+                "status": "error", "schema": [], "preview": [], "row_count": 0, "column_count": 0,
+                "duration_ms": duration_ms, "logs": logs + [f"Error: {error_msg}"], "error": error_msg,
+                "semantic_metadata": {}, "_df": None,
+            }
+            self._node_statuses[node_id] = "error"
+            self._touch(node_id)
+
+    def set_node_skipped(self, node_id: str, reason: str, retain_cache: bool = False) -> None:
+        with self._lock:
+            existing = self._cache.get(node_id)
+            if retain_cache and existing and existing.get("status") in ("success", "skipped"):
+                existing["status"] = "skipped"
+                if not existing["logs"] or existing["logs"][-1] != reason:
+                    existing["logs"] = existing["logs"] + [reason]
+            else:
+                self._cache[node_id] = {
+                    "status": "skipped", "schema": [], "preview": [], "row_count": 0, "column_count": 0,
+                    "duration_ms": 0, "logs": [reason], "error": None, "semantic_metadata": {}, "_df": None,
+                }
+            self._node_statuses[node_id] = "skipped"
+            self._touch(node_id)
+
+    def set_node_status(self, node_id: str, status: str) -> None:
+        with self._lock:
+            self._node_statuses[node_id] = status
+            self._touch(node_id)
+
+    def add_global_log(self, message: str) -> None:
+        line = f"[{dt.datetime.now().strftime('%H:%M:%S')}] {message}"
+        logger.info("[%s] %s", self.session_id, message)
+        with self._lock:
+            self._global_logs.append(line)
+
+    # -- reading
+
+    def get_node_df(self, node_id: str, port_id: Optional[str] = "output") -> Optional[pl.DataFrame]:
+        with self._lock:
+            node = self._cache.get(node_id)
+            if not node:
+                return None
+            ports = node.get("_ports_df")
+            if ports is None:
+                return node.get("_df")
+            if port_id in ports:
+                return ports[port_id]
+            return next(iter(ports.values()), None) if port_id in (None, "", "output") else None
+
+    def get_node_result_payload(self, node_id: str) -> Dict[str, Any]:
+        with self._lock:
+            return {k: v for k, v in self._cache.get(node_id, {}).items() if k not in _PRIVATE}
+
+    def get_all_results(self) -> Dict[str, Dict[str, Any]]:
+        with self._lock:
+            return {n: {k: v for k, v in data.items() if k not in _PRIVATE} for n, data in self._cache.items()}
+
+    def get_global_logs(self) -> List[str]:
+        with self._lock:
+            return list(self._global_logs)
+
+    def get_status_payload(self, since: int = 0) -> Dict[str, Any]:
+        """Status of every tool. Data is only included for tools that changed after version `since`."""
         with self._lock:
             payload = {}
             for node_id, status in self._node_statuses.items():
-                node_data = self._cache.get(node_id, {})
-                payload[node_id] = {
-                    "status": status,
-                    "row_count": node_data.get("row_count"),
-                    "column_count": node_data.get("column_count"),
-                    "preview": node_data.get("preview"),
-                    "schema": node_data.get("schema"),
-                    "logs": node_data.get("logs", []),
-                    "ports": node_data.get("ports")
-                }
+                payload[node_id] = {"status": status}
+                if self._versions.get(node_id, 0) > since:
+                    node = self._cache.get(node_id, {})
+                    payload[node_id].update({k: node.get(k) for k in (
+                        "row_count", "column_count", "preview", "schema", "ports", "error", "duration_ms")})
+                    payload[node_id]["logs"] = node.get("logs", [])
             return payload
 
+    @property
+    def version(self) -> int:
+        with self._lock:
+            return self._version
+
+    # -- "Cache" button: results that survive a restart
+
+    def _paths(self, node_id: str) -> tuple:
+        base = _safe_id(node_id)
+        return self.cache_dir / f"{base}_meta.json", self.cache_dir / f"{base}.parquet"
+
+    def save_node_to_disk(self, node_id: str) -> None:
+        with self._lock:
+            node = self._cache.get(node_id)
+            if not node or node.get("status") not in ("success", "skipped"):
+                return
+            node = dict(node)
+        try:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            meta_path, df_path = self._paths(node_id)
+            meta = {k: v for k, v in node.items() if k not in _PRIVATE}
+            if node.get("_df") is not None:
+                node["_df"].write_parquet(df_path)
+            for port, df in (node.get("_ports_df") or {}).items():
+                df.write_parquet(self.cache_dir / f"{_safe_id(node_id)}_port_{_safe_id(port)}.parquet")
+            meta_path.write_text(json.dumps(json_safe(meta)), encoding="utf-8")
+        except Exception as exc:
+            logger.warning("Could not save the cached result of %s: %s", node_id, exc)
+
+    def load_node_from_disk(self, node_id: str) -> bool:
+        meta_path, df_path = self._paths(node_id)
+        if not meta_path.exists():
+            return False
+        try:
+            entry = json.loads(meta_path.read_text(encoding="utf-8"))
+            if "ports" in entry:
+                entry["_ports_df"] = {
+                    port: pl.read_parquet(self.cache_dir / f"{_safe_id(node_id)}_port_{_safe_id(port)}.parquet", glob=False)
+                    for port in entry["ports"]}
+            else:
+                entry["_df"] = pl.read_parquet(df_path, glob=False)
+        except Exception as exc:
+            logger.warning("Could not load the cached result of %s: %s", node_id, exc)
+            return False
+        with self._lock:
+            self._cache[node_id] = entry
+            self._node_statuses[node_id] = "success"
+            entry["status"] = "success"
+            self._touch(node_id)
+        return True
+
+
 class CacheManager:
-    def __init__(self):
+    def __init__(self) -> None:
         self._caches: Dict[str, PipelineCache] = {}
         self._lock = threading.Lock()
 
-    def get_cache(self, session_id: str) -> PipelineCache:
-        if not session_id:
-            session_id = "default"
+    def get_cache(self, session_id: Optional[str]) -> PipelineCache:
+        key = str(session_id or "default")
         with self._lock:
-            if session_id not in self._caches:
-                self._caches[session_id] = PipelineCache(session_id)
-            return self._caches[session_id]
+            if key not in self._caches:
+                self._caches[key] = PipelineCache(key)
+            return self._caches[key]
 
-# Global singleton cache manager instance
+    def drop(self, session_id: str) -> None:
+        """Forget a session and free its data. Used when a tab closes and after a scheduled run."""
+        with self._lock:
+            cache = self._caches.get(session_id)
+            if cache is None:
+                return
+            if cache.get_is_running():
+                cache.cancel_pipeline()
+            del self._caches[session_id]
+
+
 cache_manager = CacheManager()

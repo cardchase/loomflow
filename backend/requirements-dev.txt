@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest>=8
+pytest-xdist>=3.6
+httpx>=0.27
+moto[s3,server]>=5.0
+ruff>=0.6

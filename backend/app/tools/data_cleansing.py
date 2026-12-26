@@ -1,6 +1,10 @@
+from typing import Any, Dict
+
 import polars as pl
-from typing import Dict, Any
+
 from app.tools.base import BaseNode
+from app.utils.dtypes import is_numeric, is_string
+
 
 class CleansingNode(BaseNode):
     MANIFEST = {
@@ -8,76 +12,62 @@ class CleansingNode(BaseNode):
         "name": "Cleanse",
         "category": "prep",
         "icon": "Sparkles",
-        "description": "Cleanse data by trimming whitespace, replacing nulls, etc.",
+        "description": "Fix the usual mess: blanks, stray spaces, punctuation and mixed case.",
         "ui_schema": [
+            {"field": "remove_null_rows", "type": "boolean", "label": "Remove rows that are completely empty", "default": False},
+            {"field": "remove_null_columns", "type": "boolean", "label": "Remove columns that are completely empty", "default": False},
             {"field": "columns", "type": "column_multi_select", "label": "Columns to Cleanse", "default": []},
-            {"field": "replace_nulls_string", "type": "boolean", "label": "Replace Nulls with Blank String (String cols)", "default": False},
-            {"field": "replace_nulls_numeric", "type": "boolean", "label": "Replace Nulls with 0 (Numeric cols)", "default": False},
-            {"field": "trim_whitespace", "type": "boolean", "label": "Trim Leading/Trailing Whitespace", "default": False},
-            {"field": "remove_punctuation", "type": "boolean", "label": "Remove Punctuation", "default": False},
-            {"field": "remove_numbers", "type": "boolean", "label": "Remove Numbers", "default": False},
-            {"field": "remove_letters", "type": "boolean", "label": "Remove Letters", "default": False},
-            {"field": "string_case", "type": "select", "label": "Modify Case", "options": ["None", "Uppercase", "Lowercase", "Titlecase"], "default": "None"}
-        ]
+            {"field": "replace_nulls_string", "type": "boolean", "label": "Text: replace empty values with blank text", "default": False},
+            {"field": "replace_nulls_numeric", "type": "boolean", "label": "Numbers: replace empty values with 0", "default": False},
+            {"field": "trim_whitespace", "type": "boolean", "label": "Trim spaces at the start and end", "default": False},
+            {"field": "collapse_whitespace", "type": "boolean", "label": "Turn tabs, line breaks and repeated spaces into one space", "default": False},
+            {"field": "remove_whitespace", "type": "boolean", "label": "Remove all spaces", "default": False},
+            {"field": "remove_punctuation", "type": "boolean", "label": "Remove punctuation", "default": False},
+            {"field": "remove_numbers", "type": "boolean", "label": "Remove digits", "default": False},
+            {"field": "remove_letters", "type": "boolean", "label": "Remove letters", "default": False},
+            {"field": "string_case", "type": "select", "label": "Change Case", "options": ["None", "Uppercase", "Lowercase", "Titlecase"], "default": "None"},
+        ],
     }
 
     def execute(self, inputs: Dict[str, Any]) -> pl.DataFrame:
-        df = inputs.get("input")
-        if df is None:
-            raise ValueError("Awaiting connection: DataCleansing node requires an incoming data stream.")
-
-        cols_to_clean = self.parameters.get("columns", [])
-        if not cols_to_clean:
-            self.log("No columns selected for cleansing. Returning unmodified.")
-            return df
-            
-        cols_to_clean = [c for c in cols_to_clean if c in df.columns]
-
-        replace_nulls_string = self.parameters.get("replace_nulls_string", False)
-        replace_nulls_numeric = self.parameters.get("replace_nulls_numeric", False)
-        trim_whitespace = self.parameters.get("trim_whitespace", False)
-        remove_punctuation = self.parameters.get("remove_punctuation", False)
-        remove_numbers = self.parameters.get("remove_numbers", False)
-        remove_letters = self.parameters.get("remove_letters", False)
-        string_case = self.parameters.get("string_case", "None")
-
-        expressions = []
-
-        for col in cols_to_clean:
-            dtype = df.schema[col]
-            expr = pl.col(col)
-            
-            if dtype == pl.Utf8 or dtype == pl.String:
-                if replace_nulls_string:
-                    expr = expr.fill_null("")
-                if trim_whitespace:
+        df = self.input_frame(inputs)
+        cols = self.columns("columns")
+        self.require_columns(df, cols)
+        exprs = []
+        for col in cols:
+            dtype, expr = df.schema[col], pl.col(col)
+            if is_string(dtype):
+                expr = expr.cast(pl.String)
+                # Patterns cover accented and non-Latin letters too.
+                for setting, pattern, new in (("remove_punctuation", r"[^\p{L}\p{M}\p{N}\s]", ""), ("remove_numbers", r"\p{N}+", ""),
+                                              ("remove_letters", r"[\p{L}\p{M}]+", ""), ("collapse_whitespace", r"\s+", " "),
+                                              ("remove_whitespace", r"\s+", "")):
+                    if self.flag(setting):
+                        expr = expr.str.replace_all(pattern, new)
+                if self.flag("trim_whitespace"):
                     expr = expr.str.strip_chars()
-                if remove_punctuation:
-                    expr = expr.str.replace_all(r'[^\w\s]', '')
-                if remove_numbers:
-                    expr = expr.str.replace_all(r'\d+', '')
-                if remove_letters:
-                    expr = expr.str.replace_all(r'[a-zA-Z]+', '')
-                
-                if string_case == "Uppercase":
-                    expr = expr.str.to_uppercase()
-                elif string_case == "Lowercase":
-                    expr = expr.str.to_lowercase()
-                elif string_case == "Titlecase":
-                    expr = expr.str.to_titlecase()
-                
-                expressions.append(expr)
-                
-            elif dtype in [pl.Int8, pl.Int16, pl.Int32, pl.Int64, pl.Float32, pl.Float64, pl.Decimal]:
-                if replace_nulls_numeric:
-                    expr = expr.fill_null(0)
-                expressions.append(expr)
-
-        try:
-            if expressions:
-                df = df.with_columns(expressions)
-                self.log(f"Cleansed columns: {cols_to_clean}")
-            return df
-        except Exception as e:
-            self.log(f"Cleansing failed: {str(e)}")
-            raise ValueError(f"Data Cleansing Error: {str(e)}")
+                case = self.text("string_case", "None")
+                if case in ("Uppercase", "Lowercase", "Titlecase"):
+                    expr = getattr(expr.str, f"to_{case.lower()}")()
+                if self.flag("replace_nulls_string"):
+                    expr = expr.fill_null("")
+            elif is_numeric(dtype) and self.flag("replace_nulls_numeric"):
+                expr = expr.fill_null(0)
+                if dtype.is_float():
+                    expr = expr.fill_nan(0)
+            exprs.append(expr.alias(col))
+        if exprs:
+            df = df.with_columns(exprs)
+        empty = lambda c, t: (pl.col(c).is_null() | (pl.col(c).cast(pl.String).str.strip_chars() == "")) if is_string(t) else pl.col(c).is_null()
+        if self.flag("remove_null_rows") and df.width:
+            before = df.height
+            df = df.filter(~pl.all_horizontal([empty(c, t) for c, t in df.schema.items()]))
+            self.log(f"Removed {before - df.height:,} empty rows.")
+        if self.flag("remove_null_columns") and df.height:
+            flags = df.select([empty(c, t).all().alias(c) for c, t in df.schema.items()]).row(0, named=True)
+            gone = [c for c, is_empty in flags.items() if is_empty]
+            df = df.drop(gone)
+            self.log(f"Removed empty columns: {', '.join(gone) or 'none'}.")
+        if not exprs and not self.flag("remove_null_rows") and not self.flag("remove_null_columns"):
+            self.log("Nothing is switched on, so the data is unchanged.")
+        return df

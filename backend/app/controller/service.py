@@ -1,89 +1,98 @@
-import asyncio
+"""Runs saved workflows on a schedule."""
+import logging
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from apscheduler.triggers.cron import CronTrigger
+
+from apscheduler.schedulers.background import BackgroundScheduler
 from sqlmodel import Session, select
+
+from app.controller.cron import make_trigger
 from app.database import engine, init_db
-from app.models.controller import WorkflowSchedule, WorkflowJobRun
+from app.models.controller import WorkflowJobRun, WorkflowSchedule, utc_now
 from app.services.executor import run_pipeline_by_id
 
+logger = logging.getLogger("loomflow")
+
+
 class VibeController:
-    def __init__(self):
-        self.scheduler = AsyncIOScheduler()
+    def __init__(self) -> None:
+        self.scheduler: Optional[BackgroundScheduler] = None
 
-    def start(self):
+    def start(self) -> None:
         init_db()
+        # A run that is late by up to an hour (a sleeping laptop) still happens, once.
+        self.scheduler = BackgroundScheduler(timezone="UTC", job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 3600})
+        with Session(engine) as session:
+            for run in session.exec(select(WorkflowJobRun).where(WorkflowJobRun.status.in_(["Running", "Queued"]))).all():
+                run.status, run.finished_at, run.log_output = "Failed", utc_now(), "Interrupted: Loomflow was closed during this run."
+                session.add(run)
+            for sched in session.exec(select(WorkflowSchedule).where(WorkflowSchedule.enabled)).all():
+                try:
+                    self.register(sched)
+                except ValueError as exc:
+                    logger.warning("The schedule for %s was skipped: %s", sched.workflow_name, exc)
+            session.commit()
         self.scheduler.start()
-        self.sync_jobs_from_db()
-
-    def shutdown(self):
-        self.scheduler.shutdown(wait=False)
-
-    def sync_jobs_from_db(self):
         with Session(engine) as session:
-            schedules = session.exec(select(WorkflowSchedule).where(WorkflowSchedule.enabled == True)).all()
-            for sched in schedules:
-                self.register_schedule_job(sched)
-
-    def register_schedule_job(self, sched: WorkflowSchedule):
-        job_id = f"sched_{sched.id}"
-        trigger = CronTrigger.from_crontab(sched.cron_expr, timezone=sched.timezone)
-        
-        self.scheduler.add_job(
-            func=self.dispatch_job,
-            trigger=trigger,
-            args=[sched.id, sched.workflow_id],
-            id=job_id,
-            replace_existing=True
-        )
-
-    def remove_schedule_job(self, schedule_id: int):
-        job_id = f"sched_{schedule_id}"
-        if self.scheduler.get_job(job_id):
-            self.scheduler.remove_job(job_id)
-
-    async def dispatch_job(self, schedule_id: Optional[int], workflow_id: str):
-        start_time = time.time()
-        job_run = WorkflowJobRun(
-            schedule_id=schedule_id,
-            workflow_id=workflow_id,
-            status="Running",
-            started_at=datetime.utcnow()
-        )
-        with Session(engine) as session:
-            session.add(job_run)
+            for sched in session.exec(select(WorkflowSchedule)).all():
+                sched.next_run_at = self.next_run(sched.id)
+                session.add(sched)
             session.commit()
-            session.refresh(job_run)
 
-        status = "Success"
-        log = "Execution complete."
+    def shutdown(self) -> None:
+        if self.scheduler and self.scheduler.running:
+            self.scheduler.shutdown(wait=False)
+
+    def register(self, sched: WorkflowSchedule) -> None:
+        self.scheduler.add_job(self.dispatch, make_trigger(sched.cron_expr, sched.timezone), args=[sched.id, sched.workflow_id],
+                               id=f"sched_{sched.id}", replace_existing=True)
+
+    def remove(self, schedule_id: int) -> None:
+        if self.scheduler.get_job(f"sched_{schedule_id}"):
+            self.scheduler.remove_job(f"sched_{schedule_id}")
+
+    def next_run(self, schedule_id: Optional[int]) -> Optional[datetime]:
+        job = self.scheduler.get_job(f"sched_{schedule_id}")
+        when = getattr(job, "next_run_time", None)
+        return when.astimezone(timezone.utc).replace(tzinfo=None) if when else None
+
+    def run_now(self, workflow_id: str) -> int:
+        run_id = self._begin(None, workflow_id)
+        self.scheduler.add_job(self._work, args=[run_id, workflow_id], misfire_grace_time=None)
+        return run_id
+
+    def dispatch(self, schedule_id: Optional[int], workflow_id: str) -> None:
+        self._work(self._begin(schedule_id, workflow_id), workflow_id)
+        with Session(engine) as session:
+            sched = session.get(WorkflowSchedule, schedule_id)
+            if sched:
+                sched.last_run_at, sched.next_run_at = utc_now(), self.next_run(schedule_id)
+                session.add(sched)
+                session.commit()
+
+    def _begin(self, schedule_id: Optional[int], workflow_id: str) -> int:
+        with Session(engine) as session:
+            run = WorkflowJobRun(schedule_id=schedule_id, workflow_id=workflow_id, status="Running", started_at=utc_now())
+            session.add(run)
+            session.commit()
+            return run.id
+
+    def _work(self, run_id: int, workflow_id: str) -> None:
+        started = time.time()
         try:
-            # We run it in a thread so APScheduler isn't completely blocked
-            loop = asyncio.get_running_loop()
-            await loop.run_in_executor(None, run_pipeline_by_id, workflow_id)
+            result = run_pipeline_by_id(workflow_id)
+            status = {"success": "Success", "cancelled": "Cancelled"}.get(result["status"], "Failed")
+            log = "\n".join(result.get("global_logs") or []) or result.get("error") or ""
         except Exception as exc:
-            status = "Failed"
-            log = str(exc)
-
-        elapsed = int((time.time() - start_time) * 1000)
+            status, log = "Failed", str(exc)
         with Session(engine) as session:
-            job_run.status = status
-            job_run.finished_at = datetime.utcnow()
-            job_run.duration_ms = elapsed
-            job_run.log_output = log
-            session.add(job_run)
+            run = session.get(WorkflowJobRun, run_id)
+            if run:  # It may have been deleted from the history while it ran.
+                run.status, run.log_output, run.finished_at = status, log, utc_now()
+                run.duration_ms = int((time.time() - started) * 1000)
+                session.add(run)
+                session.commit()
 
-            if schedule_id:
-                sched = session.get(WorkflowSchedule, schedule_id)
-                if sched:
-                    sched.last_run_at = datetime.utcnow()
-                    # Calculate next run time
-                    job = self.scheduler.get_job(f"sched_{sched.id}")
-                    if job and job.next_run_time:
-                        sched.next_run_at = job.next_run_time
-                    session.add(sched)
-            session.commit()
 
 controller = VibeController()

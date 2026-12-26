@@ -1,45 +1,25 @@
-from typing import Dict, Any, List
+from typing import Any, Dict
+
 import polars as pl
-import time
+
 from app.tools.base import BaseNode
 
+
 class SandboxNode(BaseNode):
-    """
-    A sandbox node for developing new tools without crashing the main application.
-    """
+    """A starting point for your own tool. Change it, press refresh in the sandbox and try it."""
+
     MANIFEST = {
-        "type": "SandboxTool",
+        "id": "SandboxTool",
         "name": "Sandbox Tool",
-        "description": "A tool currently in development inside the sandbox.",
+        "description": "Adds a greeting to every row.",
         "category": "Development",
-        "icon": "Settings", # Default icon
-        "inputs": [{"id": "input", "label": "In", "type": "dataframe"}],
-        "outputs": [{"id": "output", "label": "Out", "type": "dataframe"}],
+        "icon": "Settings",
         "ui_schema": [
-            {
-                "field": "sandbox_param",
-                "label": "Sandbox Parameter",
-                "type": "string",
-                "default": ""
-            }
-        ]
+            {"field": "sandbox_param", "label": "Greeting", "type": "string", "default": "Hello"},
+        ],
     }
 
-    def execute(self, inputs: Dict[str, Any]) -> Dict[str, pl.DataFrame]:
-        df = self.get_input_dataframe(inputs)
-        if df is None:
-            self.log("No input DataFrame provided. Generating mock data.")
-            # Generate mock data if no input is connected
-            df = pl.DataFrame({
-                "MockID": [1, 2, 3],
-                "MockData": ["A", "B", "C"]
-            })
-
-        self.log(f"Sandbox Tool Executing...")
-        param = self.parameters.get("sandbox_param", "")
-        self.log(f"Parameter value: {param}")
-        
-        time.sleep(0.5) # Simulate work
-        
-        self.log("Execution complete.")
-        return {"output": df}
+    def execute(self, inputs: Dict[str, Any]) -> pl.DataFrame:
+        df = self.input_frame(inputs)
+        self.log("This line shows up in the tool's log.")
+        return df.with_columns(pl.lit(self.text("sandbox_param")).alias("Greeting"))
