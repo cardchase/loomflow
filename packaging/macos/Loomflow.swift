@@ -78,8 +78,8 @@ final class LoomflowApp: NSObject, NSApplicationDelegate {
     private func freePort() -> Int {
         let wanted = Int(ProcessInfo.processInfo.environment["PORT"] ?? "").flatMap { (1...65535).contains($0) ? $0 : nil } ?? 8000
         for number in wanted..<min(wanted + 200, 65536) {
-            let probe = socket(AF_INET, SOCK_STREAM, 0)
-            defer { close(probe) }
+            let probe = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+            defer { Darwin.close(probe) }
             var yes: Int32 = 1
             setsockopt(probe, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
             var place = sockaddr_in()
@@ -87,7 +87,7 @@ final class LoomflowApp: NSObject, NSApplicationDelegate {
             place.sin_port = in_port_t(number).bigEndian
             place.sin_addr.s_addr = inet_addr("127.0.0.1")
             let bound = withUnsafePointer(to: &place) {
-                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(probe, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(probe, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
             }
             if bound == 0 { return number }
         }
