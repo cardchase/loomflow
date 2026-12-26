@@ -5,7 +5,7 @@ The engine, the server and the interface were rewritten and tested. Workflows sa
 
 ### New
 - 33 tools were added, many of them the everyday Alteryx tools that were missing, plus tools for data quality, statistics, prediction and forecasting. See `docs/Nodes_Reference.md`.
-- Connectors for SQL Server, Oracle, Amazon S3 and Azure Blob Storage.
+- Connectors for Amazon S3 and Azure Blob Storage. The database and Google connectors were rewritten.
 - Six example workflows with data.
 - Insights: how full each column is and how its values are spread.
 - Schedules in your own time zone, and "Run now" in the background.
