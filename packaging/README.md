@@ -20,9 +20,9 @@ To install on many Windows computers without questions, use `Loomflow-<version>-
 ## Publish a release
 
 1. Raise `version` in `frontend/package.json`, and run `npm install` there so the lock file follows.
-2. Update `release-notes.md` and `CHANGELOG.md`, and merge.
-3. Tag that commit and push the tag: `git tag v1.5.0`, then `git push origin v1.5.0`.
+2. Update `release-notes.md` and `CHANGELOG.md`.
+3. Merge to `main`.
 
-GitHub then runs the tests, builds every package, tries it, and publishes the release. Nothing is published if any of that fails.
+GitHub sees that this version has no release yet. It runs the tests, builds every package, tries it, and publishes the release with a tag such as `v1.5.0`. Nothing is published if any of that fails.
 
 The packages are not signed with paid certificates from Microsoft's or Apple's programs, so Windows and macOS warn about an unknown developer.
