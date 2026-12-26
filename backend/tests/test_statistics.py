@@ -102,6 +102,8 @@ def test_predict_a_number(run, model):
 
 
 def test_predict_warns_when_the_model_is_useless(run):
+    # Its own numbers, because noise from the shared generator depends on which tests ran before and is sometimes predictable by luck.
+    rng = np.random.default_rng(0)
     df = pl.DataFrame({"x": rng.normal(size=200), "y": rng.normal(size=200)})
     run("predict", {"target": "y", "model": "tree"}, input=df)
     assert "no better than a simple guess" in run.logs

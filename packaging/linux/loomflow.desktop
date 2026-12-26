@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Loomflow
+Comment=Build data workflows by connecting tools on a canvas
+Exec=loomflow
+Icon=loomflow
+Terminal=false
+Categories=Office;Science;DataVisualization;
+StartupWMClass=Loomflow

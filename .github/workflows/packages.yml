@@ -1,0 +1,159 @@
+# Tests Loomflow, and builds and tries the packages for Windows, macOS and Linux.
+# When a version that has no release yet reaches main, the packages are also published as a release.
+name: Packages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ["backend/**", "frontend/**", "packaging/**", "run.ps1", ".github/workflows/packages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: Is this a new version?
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.look.outputs.version }}
+      publish: ${{ steps.look.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version frontend/package.json)
+          releases=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          publish=false
+          if [ "$GITHUB_REF" = refs/heads/main ] && ! grep -qxF "v$version" <<< "$releases"; then publish=true; fi
+          echo "Version $version, publish: $publish"
+          { echo "version=$version"; echo "publish=$publish"; } >> "$GITHUB_OUTPUT"
+
+  tests:
+    name: Start script and tests on Windows
+    needs: plan
+    if: github.event_name != 'push' || needs.plan.outputs.publish == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: backend/requirements*.txt }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+
+      - name: Start Loomflow with run.ps1
+        shell: powershell
+        run: |
+          $Script = Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -File run.ps1 -Port 8200" -PassThru -NoNewWindow
+          $Up = $false
+          for ($i = 0; $i -lt 300 -and -not $Up -and -not $Script.HasExited; $i++) {
+            Start-Sleep 2
+            try { $Up = (Invoke-RestMethod http://127.0.0.1:8200/api/health).status -eq "active" } catch { }
+          }
+          if ($Up) { $Page = Invoke-WebRequest http://127.0.0.1:8200/ -UseBasicParsing; $Up = $Page.Content -like '*id="root"*' }
+          taskkill.exe /PID $Script.Id /T /F | Out-Null
+          if (-not $Up) { throw "run.ps1 did not start Loomflow" }
+          exit 0
+
+      - name: Engine tests
+        working-directory: backend
+        run: |
+          venv\Scripts\python -m pip install --quiet --disable-pip-version-check -r requirements-dev.txt
+          venv\Scripts\python -m pytest -n 4 -q
+
+      - name: Browser tests
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        env:
+          PYTHON: ${{ github.workspace }}\backend\venv\Scripts\python.exe
+        run: |
+          npx playwright install chromium
+          npm run e2e
+
+  windows:
+    name: Windows installer
+    needs: plan
+    if: github.event_name != 'push' || needs.plan.outputs.publish == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+
+      - name: Build
+        run: .\packaging\windows\build.ps1
+
+      - uses: actions/upload-artifact@v7
+        with: { name: loomflow-windows, path: build/release, compression-level: 0, retention-days: 14 }
+
+      - name: Install, use, update and uninstall
+        run: .\packaging\windows\test_release.ps1
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: screenshots-windows, path: build/screenshots, if-no-files-found: ignore, retention-days: 14 }
+
+  mac-and-linux:
+    name: ${{ matrix.name }}
+    needs: plan
+    if: github.event_name != 'push' || needs.plan.outputs.publish == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux packages, os: ubuntu-24.04, folder: linux, id: linux }
+          - { name: Mac app for Apple silicon, os: macos-15, folder: macos, id: mac-apple-silicon }
+          - { name: Mac app for Intel, os: macos-15-intel, folder: macos, id: mac-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+
+      - name: Tools for the packages
+        if: matrix.folder == 'linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq desktop-file-utils imagemagick xvfb
+
+      - name: Build
+        run: packaging/build.sh
+
+      - uses: actions/upload-artifact@v7
+        with: { name: "loomflow-${{ matrix.id }}", path: build/release, compression-level: 0, retention-days: 14 }
+
+      - name: Install, use and remove
+        run: packaging/${{ matrix.folder }}/test_release.sh
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "screenshots-${{ matrix.id }}", path: build/screenshots, if-no-files-found: ignore, retention-days: 14 }
+
+  release:
+    name: Publish the release
+    needs: [plan, tests, windows, mac-and-linux]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: "loomflow-*", path: release, merge-multiple: true }
+      - name: Publish
+        run: |
+          ls -l release
+          [ "$(ls release | wc -l)" = 6 ] || { echo "A package is missing"; exit 1; }
+          (cd release && sha256sum * > /tmp/SHA256SUMS.txt && mv /tmp/SHA256SUMS.txt .)
+          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "Loomflow $VERSION" --notes-file packaging/release-notes.md

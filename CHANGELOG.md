@@ -1,5 +1,11 @@
 # Loomflow Developer Notes
 
+## December 26, 2026 - Version 1.5.0 for Windows, macOS and Linux
+- An installer and a portable zip for Windows, a Mac app for Apple and Intel chips, and a `.deb` and an AppImage for Linux. They contain everything Loomflow needs, including Python.
+- The app starts the engine without a console window, opens the browser, and can be quit from the clock area, the menu bar or its window.
+- The app keeps your files and its `.env` in your own user folder, so updates leave them alone.
+- GitHub builds and tries every package for each pull request. Merging a new version to `main` publishes a release.
+
 ## December 26, 2026 - Rebuild
 The engine, the server and the interface were rewritten and tested. Workflows saved with earlier versions still open and run.
 

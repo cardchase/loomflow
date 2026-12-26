@@ -60,30 +60,8 @@ Electron embeds the Chromium browser engine and Node.js.
 
 ---
 
-## 4. How Loomflow Could Be Packaged
+## 4. How Loomflow Is Packaged
 
-If we were to convert Loomflow into a desktop app, here is the exact architectural pipeline we would build:
+Loomflow uses approach A on Windows, macOS and Linux, with one difference: Python is not frozen with PyInstaller. A complete copy of Python is shipped next to the code, because the Python Code tool and the file windows start Python themselves, which a frozen program cannot do.
 
-```mermaid
-flowchart TD
-    subgraph Build Phase
-        A[npm run build] -->|Generates static UI| B(dist/ folder)
-        C[PyInstaller] -->|Bundles backend & UI| D[Loomflow Backend Executable]
-    end
-
-    subgraph Runtime Phase
-        E[Tauri / Electron App] -->|1. Spawns Child Process| F[Run Loomflow Backend]
-        F -->|2. Opens API Port| G((Localhost:8000))
-        E -->|3. Renders UI| H[Desktop UI Window]
-    end
-```
-
-### The Step-by-Step Workflow:
-1. **Compile the Frontend:** Run `npm run build` in the `frontend` folder to turn React into static CSS/JS.
-2. **Configure FastAPI/Python:** Tell the Python backend to serve the frontend's static `dist/` folder on the root URL (`/`).
-3. **Freeze the Backend:** Use `pyinstaller --onefile run.py` to create `loomflow_etl.exe`. 
-4. **Wrap the UI:** Create a simple Tauri or Electron shell that launches `loomflow_etl.exe` in the background and opens a desktop window pointing to the local server.
-5. **Distribution:** Use a tool like `Inno Setup` (Windows) or `create-dmg` (Mac) to create an installer that users download.
-
-> [!IMPORTANT]
-> Because your scraper relies on **Playwright** (which downloads headless Chromium browsers), packaging it requires extra care. PyInstaller needs specific configurations to ensure Playwright's browser binaries are included in the final `.exe` payload, otherwise the web scraping will crash on the user's machine.
+See [packaging](../packaging/README.md) for the parts and how to build them.
