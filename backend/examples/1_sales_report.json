@@ -1,0 +1,284 @@
+{
+  "name": "Sales report",
+  "description": "Join orders to customers, total them by region, and draw a chart.",
+  "nodes": [
+    {
+      "id": "node_1",
+      "type": "fileInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Orders",
+        "parameters": {
+          "filePath": "shop_orders.csv",
+          "fileType": "auto",
+          "excelSheet": "",
+          "csvDelimiter": "auto",
+          "csvEncoding": "auto",
+          "csvHeader": true,
+          "csvSkipRows": 0,
+          "pdfExtractionMode": "tables",
+          "process_local": true,
+          "includeSourceFile": false,
+          "schemaOverrides": {}
+        }
+      }
+    },
+    {
+      "id": "node_2",
+      "type": "fileInput",
+      "position": {
+        "x": 0,
+        "y": 182.0
+      },
+      "data": {
+        "label": "Customers",
+        "parameters": {
+          "filePath": "shop_customers.csv",
+          "fileType": "auto",
+          "excelSheet": "",
+          "csvDelimiter": "auto",
+          "csvEncoding": "auto",
+          "csvHeader": true,
+          "csvSkipRows": 0,
+          "pdfExtractionMode": "tables",
+          "process_local": true,
+          "includeSourceFile": false,
+          "schemaOverrides": {}
+        }
+      }
+    },
+    {
+      "id": "node_3",
+      "type": "formula",
+      "position": {
+        "x": 170,
+        "y": 0
+      },
+      "data": {
+        "label": "Revenue",
+        "parameters": {
+          "formulas": [
+            {
+              "output_column": "Revenue",
+              "expression": "[Quantity] * [UnitPrice] * (1 - [Discount])",
+              "data_type": "Float64"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "node_4",
+      "type": "join",
+      "position": {
+        "x": 340,
+        "y": 91.0
+      },
+      "data": {
+        "label": "Match customers",
+        "parameters": {
+          "how": "inner",
+          "left_keys": [
+            "CustomerID"
+          ],
+          "right_keys": [
+            "CustomerID"
+          ]
+        }
+      }
+    },
+    {
+      "id": "node_5",
+      "type": "browse",
+      "position": {
+        "x": 510,
+        "y": -52.0
+      },
+      "data": {
+        "label": "Unknown customers",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "node_6",
+      "type": "summarize",
+      "position": {
+        "x": 510,
+        "y": 91.0
+      },
+      "data": {
+        "label": "Total by region",
+        "parameters": {
+          "actions": [
+            {
+              "column": "Region",
+              "action": "group_by",
+              "output": ""
+            },
+            {
+              "column": "Segment",
+              "action": "group_by",
+              "output": ""
+            },
+            {
+              "column": "Revenue",
+              "action": "sum",
+              "output": "Revenue"
+            },
+            {
+              "column": "OrderID",
+              "action": "count",
+              "output": "Orders"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "node_7",
+      "type": "sort",
+      "position": {
+        "x": 680,
+        "y": 91.0
+      },
+      "data": {
+        "label": "Largest first",
+        "parameters": {
+          "rules": [
+            {
+              "column": "Revenue",
+              "order": "desc"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "node_8",
+      "type": "visualization",
+      "position": {
+        "x": 850,
+        "y": 91.0
+      },
+      "data": {
+        "label": "Revenue chart",
+        "parameters": {
+          "chartType": "bar",
+          "xAxis": "Region",
+          "yAxis": "Revenue",
+          "zAxis": "",
+          "aggregation": "sum",
+          "colorBy": "Segment",
+          "barmode": "stack",
+          "sortBy": "data",
+          "topN": null,
+          "trendline": false,
+          "title": "Revenue by region and segment, 2025"
+        }
+      }
+    },
+    {
+      "id": "node_9",
+      "type": "visualization",
+      "position": {
+        "x": 510,
+        "y": 247.0
+      },
+      "data": {
+        "label": "Best products",
+        "parameters": {
+          "chartType": "barh",
+          "xAxis": "Product",
+          "yAxis": "Revenue",
+          "zAxis": "",
+          "aggregation": "sum",
+          "colorBy": "",
+          "barmode": "group",
+          "sortBy": "desc",
+          "topN": null,
+          "trendline": false,
+          "title": "Revenue by product, 2025"
+        }
+      }
+    },
+    {
+      "id": "node_10",
+      "type": "comment",
+      "position": {
+        "x": 0,
+        "y": -182.0
+      },
+      "style": {
+        "width": 430,
+        "height": 86
+      },
+      "data": {
+        "label": "Comment",
+        "parameters": {
+          "text": "Orders are matched to customers. Orders without a known customer come out of L, so nothing goes missing unnoticed."
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-node_1-output-node_3-input",
+      "source": "node_1",
+      "sourceHandle": "output",
+      "target": "node_3",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_3-output-node_4-left",
+      "source": "node_3",
+      "sourceHandle": "output",
+      "target": "node_4",
+      "targetHandle": "left"
+    },
+    {
+      "id": "e-node_2-output-node_4-right",
+      "source": "node_2",
+      "sourceHandle": "output",
+      "target": "node_4",
+      "targetHandle": "right"
+    },
+    {
+      "id": "e-node_4-L-node_5-input",
+      "source": "node_4",
+      "sourceHandle": "L",
+      "target": "node_5",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_4-J-node_6-input",
+      "source": "node_4",
+      "sourceHandle": "J",
+      "target": "node_6",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_6-output-node_7-input",
+      "source": "node_6",
+      "sourceHandle": "output",
+      "target": "node_7",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_7-output-node_8-input",
+      "source": "node_7",
+      "sourceHandle": "output",
+      "target": "node_8",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_4-J-node_9-input",
+      "source": "node_4",
+      "sourceHandle": "J",
+      "target": "node_9",
+      "targetHandle": "input"
+    }
+  ]
+}

@@ -1,7 +1,10 @@
+from typing import Any, Dict
+
 import polars as pl
-import pandas as pd
-from typing import Dict, Any, List
-from app.tools.base import BaseNode
+
+from app.tools.base import BaseNode, ConfigurationError
+from app.utils.dtypes import cast_expr, parse_type
+
 
 class SelectNode(BaseNode):
     MANIFEST = {
@@ -9,117 +12,54 @@ class SelectNode(BaseNode):
         "name": "Select",
         "category": "prep",
         "icon": "Columns",
-        "description": "Select, rename, and cast columns.",
+        "description": "Pick, reorder and rename columns, and change their types.",
         "ui_schema": [
-            {
-                "field": "columns", 
-                "type": "select_rename_table", 
-                "label": "Select / Rename Columns", 
-                "default": [],
-                "properties": {
-                    "name": {"type": "string", "label": "Original Name"},
-                    "keep": {"type": "boolean", "label": "Visibility"},
-                    "rename": {"type": "string", "label": "Target Mapping"},
-                    "type": {"type": "string", "label": "Data Type Cast"},
-                    "order_index": {"type": "integer", "label": "Tracing Position"}
-                }
-            },
-            {"field": "action_select_all", "type": "trigger", "label": "Select All", "default": False},
-            {"field": "action_deselect_all", "type": "trigger", "label": "Deselect All", "default": False},
-            {"field": "action_invert", "type": "trigger", "label": "Invert Selection", "default": False}
-        ]
+            {"field": "columns", "type": "select_rename_table", "label": "Columns", "default": []},
+            {"field": "keepUnknown", "type": "boolean", "label": "Also keep new columns that appear later", "default": True},
+        ],
     }
 
-    def execute(self, inputs: Dict[str, pl.DataFrame]) -> pl.DataFrame:
-        df = inputs.get("input")
-        if df is None:
-            raise ValueError("Awaiting connection: Select node requires an incoming data stream.")
-
-        columns_config = self.parameters.get("columns", [])
-
-        if not columns_config:
-            self.log("No column configurations provided. Passing input data unchanged.")
+    def execute(self, inputs: Dict[str, Any]) -> pl.DataFrame:
+        df = self.input_frame(inputs)
+        config = self.param("columns", []) or []
+        if not config:
             return df
-
-        try:
-            # Structural Ordering Logic
-            columns_config_sorted = sorted(columns_config, key=lambda x: x.get("order_index", 999999))
-            
-            expressions = []
-            
-            for col_cfg in columns_config_sorted:
-                name = col_cfg.get("name")
-                keep = col_cfg.get("keep", True)
-                rename = col_cfg.get("rename", "")
-                target_type = col_cfg.get("type", "")
-                
-                if not name or not keep:
-                    continue
-                    
-                if name not in df.columns:
-                    self.log(f"Warning: Column '{name}' is missing from the upstream schema. Gracefully passing over.")
-                    continue
-                    
-                # Construct selection statement
-                expr = pl.col(name)
-                
-                # Safely cast the column type with protective bounds
-                if target_type:
-                    target_type_low = target_type.lower()
-                    if "currency" in target_type_low:
-                        expr = expr.cast(pl.Utf8).str.replace_all(r'[\$,\s]', '').str.replace(r'^\((.*)\)$', r'-${1}').cast(pl.Float64, strict=False)
-                    elif "percent" in target_type_low:
-                        expr = expr.cast(pl.Utf8).str.replace_all(r'[%]', '').cast(pl.Float64, strict=False) / 100.0
-                    elif "datetime" in target_type_low:
-                        formats = ["%d %b %Y %H:%M:%S", "%d/%m/%Y %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%m/%d/%Y %H:%M:%S"]
-                        expr = pl.coalesce([expr.cast(pl.Utf8).str.to_datetime(format=f, strict=False) for f in formats])
-                    elif "date" in target_type_low:
-                        formats = ["%d %b %Y", "%d/%m/%Y", "%Y-%m-%d", "%m/%d/%Y"]
-                        expr = pl.coalesce([expr.cast(pl.Utf8).str.to_date(format=f, strict=False) for f in formats])
-                    elif "time" in target_type_low:
-                        formats = ["%H:%M:%S", "%I:%M %p", "%H:%M"]
-                        expr = pl.coalesce([expr.cast(pl.Utf8).str.to_time(format=f, strict=False) for f in formats])
-                    else:
-                        pl_type = self._map_to_polars_type(target_type)
-                        # Special handling for casting strings with floats to integers (e.g., "1.0" -> 1)
-                        if pl_type == pl.Int64:
-                            expr = expr.cast(pl.Float64, strict=False).cast(pl.Int64, strict=False)
-                        else:
-                            expr = expr.cast(pl_type, strict=False)
-                    
-                # Apply alias if rename differs from original name
-                if rename and rename != name:
-                    expr = expr.alias(rename)
-                    
-                expressions.append(expr)
-
-            if not expressions:
-                self.log("No columns selected to keep. Returning empty dataframe with original schema.")
-                return df.select([])
-                
-            self.log(f"Applying select transformations for {len(expressions)} columns.")
-            res_df = df.select(expressions)
-            
-            schema_info = [f"'{col}' ({str(dtype)})" for col, dtype in res_df.schema.items()]
-            self.log(f"Columns after select/rename/cast: {schema_info}")
-            return res_df
-
-        except Exception as e:
-            self.log(f"Diagnostic Tracing: Exception occurred during selection mapping -> {str(e)}")
-            raise ValueError(f"Selection mapping execution failed: {str(e)}")
-
-    def _map_to_polars_type(self, type_str: str) -> pl.DataType:
-        type_str = type_str.lower()
-        if type_str in ["int64", "integer", "int"]:
-            return pl.Int64
-        elif type_str in ["float64", "float", "decimal", "numerical"]:
-            return pl.Float64
-        elif type_str in ["boolean", "bool"]:
-            return pl.Boolean
-        elif "datetime" in type_str:
-            return pl.Datetime
-        elif "date" in type_str:
-            return pl.Date
-        elif "time" in type_str:
-            return pl.Time
-        return pl.String
+        config = sorted(config, key=lambda c: c.get("order_index") if isinstance(c.get("order_index"), (int, float)) else 1e9)
+        exprs, used, semantic, checks = [], {}, {}, []
+        for item in config:
+            name = item.get("name")
+            if not name or item.get("keep", True) is False:
+                continue
+            if name not in df.columns:
+                self.log(f"Warning: '{name}' is no longer in the incoming data, so it was left out.")
+                continue
+            new_name = str(item.get("rename") or "").strip() or name
+            if new_name in used:
+                raise ConfigurationError(f"Two columns would be called '{new_name}' ({used[new_name]} and {name}). Rename one of them.")
+            used[new_name] = name
+            type_name = item.get("type") or ""
+            target = parse_type(type_name)
+            exprs.append(cast_expr(pl.col(name), df.schema[name], target, type_name).alias(new_name))
+            if target is not None and target != df.schema[name]:
+                checks.append((name, new_name, type_name))
+            if "currency" in str(type_name).lower():
+                semantic[new_name] = self.upstream_semantic_metadata.get(name, "currency_usd")
+            elif "percent" in str(type_name).lower():
+                semantic[new_name] = "percentage"
+            elif name in self.upstream_semantic_metadata:
+                semantic[new_name] = self.upstream_semantic_metadata[name]
+        if self.flag("keepUnknown", False):
+            known = {c.get("name") for c in config}
+            for name in df.columns:
+                if name not in known and name not in used:
+                    exprs.append(pl.col(name))
+                    self.log(f"Kept the new column '{name}'.")
+        if not exprs:
+            raise ConfigurationError("Every column is switched off. Keep at least one.")
+        result = df.select(exprs)
+        for name, new_name, type_name in checks:
+            lost = result[new_name].null_count() - df[name].null_count()
+            if lost > 0:
+                self.log(f"Warning: {lost:,} values in '{name}' could not be read as {type_name} and are now empty.")
+        self._semantic_metadata = semantic
+        return result

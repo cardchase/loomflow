@@ -1,7 +1,12 @@
-import polars as pl
+from typing import Any, Dict
+
 import numpy as np
-from typing import Dict
+import polars as pl
+
 from app.tools.base import BaseNode
+
+LEGACY = {"first": "first_n", "last": "last_n", "random": "random_n"}
+
 
 class SamplingNode(BaseNode):
     MANIFEST = {
@@ -9,123 +14,47 @@ class SamplingNode(BaseNode):
         "name": "Sample Records",
         "category": "prep",
         "icon": "TestTubes",
-        "description": "Extract a subset of records using various sampling methods (First N, Last N, Random, etc).",
+        "description": "Keep some of the rows: the first, the last, every Nth or a random set.",
         "ui_schema": [
-            {
-                "field": "sample_type",
-                "type": "select",
-                "label": "Sample Method",
-                "default": "first_n",
-                "options": [
-                    {"label": "First N rows", "value": "first_n"},
-                    {"label": "Last N rows", "value": "last_n"},
-                    {"label": "Skip 1st N rows", "value": "skip_n"},
-                    {"label": "1 of every N rows", "value": "every_n"},
-                    {"label": "1 in N chance to include each row", "value": "chance_n"},
-                    {"label": "First N% of rows", "value": "first_percent"},
-                    {"label": "Random N rows (Legacy)", "value": "random_n"}
-                ]
-            },
-            {
-                "field": "n_records",
-                "type": "number",
-                "label": "N =",
-                "default": 100
-            },
-            {
-                "field": "group_by",
-                "type": "column_multi_select",
-                "label": "Group by column (optional)",
-                "default": []
-            }
-        ]
+            {"field": "sample_type", "type": "select", "label": "Which Rows", "default": "first_n",
+             "options": [{"label": "First N rows", "value": "first_n"}, {"label": "Last N rows", "value": "last_n"},
+                         {"label": "Skip the first N rows", "value": "skip_n"}, {"label": "1 of every N rows", "value": "every_n"},
+                         {"label": "Each row has a 1 in N chance", "value": "chance_n"}, {"label": "First N% of rows", "value": "first_percent"},
+                         {"label": "N random rows", "value": "random_n"}]},
+            {"field": "n_records", "type": "number", "label": "N =", "default": 100, "min": 0},
+            {"field": "seed", "type": "number", "label": "Random Seed", "default": None, "placeholder": "Set a number to get the same rows each time",
+             "show_if": {"sample_type": ["chance_n", "random_n"]}},
+            {"field": "group_by", "type": "column_multi_select", "label": "Do This for Each", "default": [], "help": "Optional. Samples every group separately."},
+        ],
     }
 
-    def execute(self, inputs: Dict[str, pl.DataFrame]) -> pl.DataFrame:
-        df = inputs.get("input")
-        if df is None:
-            raise ValueError("Awaiting connection: Sampling node requires an incoming data stream.")
+    def execute(self, inputs: Dict[str, Any]) -> pl.DataFrame:
+        df = self.input_frame(inputs)
+        kind = LEGACY.get(self.text("sample_type", "first_n"), self.text("sample_type", "first_n"))
+        n = self.number("n_records", 100, minimum=0)
+        groups = self.columns("group_by")
+        self.require_columns(df, groups)
+        seed = None if str(self.param("seed", "")).strip() == "" else int(self.number("seed", 0))
+        rng = np.random.default_rng(seed)
 
-        sample_type = self.parameters.get("sample_type", "first_n")
-        
-        # Legacy fallback
-        if sample_type == "first": sample_type = "first_n"
-        if sample_type == "last": sample_type = "last_n"
-        if sample_type == "random": sample_type = "random_n"
-            
-        n_records = float(self.parameters.get("n_records", 100))
-        group_cols_raw = self.parameters.get("group_by", [])
-        
-        if isinstance(group_cols_raw, str):
-            group_cols = [c.strip() for c in group_cols_raw.split(",") if c.strip()]
-        elif isinstance(group_cols_raw, list):
-            group_cols = [c.strip() for c in group_cols_raw if isinstance(c, str) and c.strip()]
+        over = (lambda e: e.over(groups)) if groups else (lambda e: e)
+        row, size = over(pl.int_range(pl.len())), over(pl.len()).cast(pl.Int64)
+        if kind == "first_n":
+            keep = row < int(n)
+        elif kind == "last_n":
+            keep = size - row <= int(n)
+        elif kind == "skip_n":
+            keep = row >= int(n)
+        elif kind == "every_n":
+            keep = row % max(1, int(n)) == 0
+        elif kind == "first_percent":
+            keep = row < (size * n / 100).round(0)
+        elif kind == "chance_n":
+            keep = pl.Series(rng.random(df.height) < 1 / max(1.0, n))
+        elif kind == "random_n":
+            # Rank a random number, so the chosen rows stay in their original order.
+            draw = df.with_columns(pl.Series("__random", rng.random(df.height)))
+            keep = draw.select(over(pl.col("__random").rank("ordinal")).alias("r"))["r"] <= int(n)
         else:
-            group_cols = []
-            
-        # Ensure group columns exist
-        group_cols = [c for c in group_cols if c in df.columns]
-
-        if sample_type != "chance_n" and n_records <= 0:
-            return df.head(0)
-
-        # Base structure to hold our row numbers and group lengths
-        if group_cols:
-            self.log(f"Applying '{sample_type}' with N={n_records} grouped by {group_cols}")
-            df_calc = df.with_columns(
-                pl.int_range(0, pl.len()).over(group_cols).alias("__rn__"),
-                pl.len().over(group_cols).alias("__glen__")
-            )
-        else:
-            self.log(f"Applying '{sample_type}' with N={n_records} across all rows")
-            df_calc = df.with_columns(
-                pl.int_range(0, pl.len()).alias("__rn__"),
-                pl.len().alias("__glen__")
-            )
-
-        if sample_type == "first_n":
-            df_filtered = df_calc.filter(pl.col("__rn__") < int(n_records))
-            
-        elif sample_type == "last_n":
-            df_filtered = df_calc.filter((pl.col("__glen__") - pl.col("__rn__")) <= int(n_records))
-            
-        elif sample_type == "skip_n":
-            df_filtered = df_calc.filter(pl.col("__rn__") >= int(n_records))
-            
-        elif sample_type == "every_n":
-            n_int = max(1, int(n_records))
-            df_filtered = df_calc.filter(pl.col("__rn__") % n_int == 0)
-            
-        elif sample_type == "first_percent":
-            df_filtered = df_calc.filter(pl.col("__rn__") < (pl.col("__glen__") * (n_records / 100.0)))
-            
-        elif sample_type == "chance_n":
-            # 1 in N chance. We use a uniform random distribution mask.
-            n_val = max(1.0, float(n_records))
-            mask = np.random.rand(df.height) < (1.0 / n_val)
-            # Mask is applied globally, grouping doesn't affect independent probabilities
-            df_filtered = df_calc.filter(pl.Series(mask))
-            
-        elif sample_type == "random_n":
-            # Random N rows per group (or globally)
-            # Efficient implementation: Assign a random float to all rows, sort by group + random, then take first N per group
-            df_rand = df_calc.with_columns(pl.Series("__rand__", np.random.rand(df.height)))
-            
-            if group_cols:
-                df_rand = df_rand.sort(group_cols + ["__rand__"])
-                # recompute __rn__ after sorting!
-                df_rand = df_rand.with_columns(pl.int_range(0, pl.len()).over(group_cols).alias("__rn_sorted__"))
-            else:
-                df_rand = df_rand.sort("__rand__")
-                df_rand = df_rand.with_columns(pl.int_range(0, pl.len()).alias("__rn_sorted__"))
-                
-            df_filtered = df_rand.filter(pl.col("__rn_sorted__") < int(n_records)).drop("__rand__", "__rn_sorted__")
-        else:
-            df_filtered = df_calc
-
-        # Cleanup temporary columns
-        drop_cols = [c for c in ["__rn__", "__glen__"] if c in df_filtered.columns]
-        if drop_cols:
-            df_filtered = df_filtered.drop(drop_cols)
-
-        return df_filtered
+            raise ValueError(f"Unknown sampling method '{kind}'.")
+        return df.filter(keep)

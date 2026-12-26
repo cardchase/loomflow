@@ -1,0 +1,162 @@
+{
+  "name": "Match misspelt names",
+  "description": "Link invoices to suppliers even when the names are not written the same way.",
+  "nodes": [
+    {
+      "id": "node_1",
+      "type": "fileInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Invoices",
+        "parameters": {
+          "filePath": "invoices.csv",
+          "fileType": "auto",
+          "excelSheet": "",
+          "csvDelimiter": "auto",
+          "csvEncoding": "auto",
+          "csvHeader": true,
+          "csvSkipRows": 0,
+          "pdfExtractionMode": "tables",
+          "process_local": true,
+          "includeSourceFile": false,
+          "schemaOverrides": {}
+        }
+      }
+    },
+    {
+      "id": "node_2",
+      "type": "fileInput",
+      "position": {
+        "x": 0,
+        "y": 156.0
+      },
+      "data": {
+        "label": "Suppliers",
+        "parameters": {
+          "filePath": "suppliers.csv",
+          "fileType": "auto",
+          "excelSheet": "",
+          "csvDelimiter": "auto",
+          "csvEncoding": "auto",
+          "csvHeader": true,
+          "csvSkipRows": 0,
+          "pdfExtractionMode": "tables",
+          "process_local": true,
+          "includeSourceFile": false,
+          "schemaOverrides": {}
+        }
+      }
+    },
+    {
+      "id": "node_3",
+      "type": "fuzzy_match",
+      "position": {
+        "x": 170,
+        "y": 78.0
+      },
+      "data": {
+        "label": "Match names",
+        "parameters": {
+          "column": "SupplierName",
+          "lookup_column": "Supplier",
+          "threshold": 80,
+          "method": "words",
+          "best_only": true
+        }
+      }
+    },
+    {
+      "id": "node_4",
+      "type": "summarize",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "data": {
+        "label": "Total by supplier",
+        "parameters": {
+          "actions": [
+            {
+              "column": "Supplier",
+              "action": "group_by",
+              "output": ""
+            },
+            {
+              "column": "Amount",
+              "action": "sum",
+              "output": "Total"
+            },
+            {
+              "column": "Invoice",
+              "action": "count",
+              "output": "Invoices"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "node_5",
+      "type": "browse",
+      "position": {
+        "x": 340,
+        "y": 156.0
+      },
+      "data": {
+        "label": "No match",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "node_6",
+      "type": "comment",
+      "position": {
+        "x": 0,
+        "y": -130
+      },
+      "style": {
+        "width": 430,
+        "height": 86
+      },
+      "data": {
+        "label": "Comment",
+        "parameters": {
+          "text": "Raise the score needed for a match to be stricter. Rows without a match come out of the second output."
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-node_1-output-node_3-input",
+      "source": "node_1",
+      "sourceHandle": "output",
+      "target": "node_3",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_2-output-node_3-lookup",
+      "source": "node_2",
+      "sourceHandle": "output",
+      "target": "node_3",
+      "targetHandle": "lookup"
+    },
+    {
+      "id": "e-node_3-output-node_4-input",
+      "source": "node_3",
+      "sourceHandle": "output",
+      "target": "node_4",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_3-unmatched-node_5-input",
+      "source": "node_3",
+      "sourceHandle": "unmatched",
+      "target": "node_5",
+      "targetHandle": "input"
+    }
+  ]
+}

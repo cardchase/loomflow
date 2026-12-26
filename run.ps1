@@ -1,97 +1,89 @@
-# Set UTF-8 encoding to fix emoji rendering
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$OutputEncoding = [System.Text.Encoding]::UTF8
-chcp 65001 > $null
+# Sets up Loomflow the first time, then starts it and opens it in your browser.
+#   .\run.ps1          run Loomflow
+#   .\run.ps1 -Dev     run with live reloading, for working on the code
+#   .\run.ps1 -Port 9000   choose the port
+param([switch]$Dev, [int]$Port = 8000)
+$ErrorActionPreference = "Stop"
+Set-Location $PSScriptRoot
 
-Write-Host "========================================================" -ForegroundColor Cyan
-Write-Host "                 *** Welcome to Loomflow ***                 " -ForegroundColor Cyan
-Write-Host "========================================================" -ForegroundColor Cyan
-Write-Host ""
+function Test-Tool($Name) { [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
+function Assert-Done($What) { if ($LASTEXITCODE -ne 0) { throw "$What did not finish. The message above says why." } }
 
-# Check Python installation
-if (-not (Get-Command "python" -ErrorAction SilentlyContinue)) {
-    Write-Error "Python is not installed or not in your PATH. Please install Python 3.9+ to run the backend engine."
-    Exit 1
+$PythonArgs = $null
+foreach ($Try in @(@("py", "-3"), @("python"), @("python3"))) {
+    if (-not (Test-Tool $Try[0])) { continue }
+    $Rest = @($Try | Select-Object -Skip 1)
+    try { & $Try[0] @Rest -c "import sys; sys.exit(sys.version_info < (3, 11))" 2>$null } catch { continue }
+    if ($LASTEXITCODE -eq 0) { $PythonArgs = $Try; break }
+}
+if (-not $PythonArgs) { Write-Host "Loomflow needs Python 3.11 or newer. Get it from https://www.python.org/downloads/" -ForegroundColor Red; exit 1 }
+if (-not (Test-Tool "npm")) { Write-Host "Loomflow needs Node.js 22 or newer. Get it from https://nodejs.org/" -ForegroundColor Red; exit 1 }
+
+$Backend = Join-Path $PSScriptRoot "backend"
+$Frontend = Join-Path $PSScriptRoot "frontend"
+$Python = Join-Path $Backend "venv\Scripts\python.exe"
+
+if (-not (Test-Path $Python)) {
+    Write-Host "Creating a Python environment..."
+    $Rest = @($PythonArgs | Select-Object -Skip 1)
+    & $PythonArgs[0] @Rest -m venv (Join-Path $Backend "venv")
+    Assert-Done "Creating the Python environment"
 }
 
-# Check Node.js/npm installation
-if (-not (Get-Command "npm" -ErrorAction SilentlyContinue)) {
-    Write-Error "Node.js/npm is not installed or not in your PATH. Please install Node.js to run the React frontend."
-    Exit 1
+# Installs again only when the list of packages has changed.
+function Install-Once($Lock, $Mark, $Message, [scriptblock]$Work) {
+    $Want = (Get-FileHash $Lock).Hash
+    $Have = if (Test-Path $Mark) { (Get-Content $Mark -Raw).Trim() } else { "" }
+    if ($Have -ne $Want) {
+        Write-Host $Message
+        & $Work
+        Assert-Done $Message
+        Set-Content -Path $Mark -Value $Want
+    }
+}
+Install-Once "$Backend\requirements.txt" "$Backend\venv\.installed" "Installing the engine..." {
+    & $Python -m pip install --quiet --disable-pip-version-check -r "$Backend\requirements.txt"
+}
+Install-Once "$Frontend\package-lock.json" "$Frontend\node_modules\.installed" "Installing the interface..." {
+    Push-Location $Frontend
+    try { npm.cmd ci --no-fund --no-audit --loglevel=error } finally { Pop-Location }
 }
 
-# 1. Setup Backend
-Write-Host "[1/4] Setting up Python backend environment..." -ForegroundColor Green
-$BackendDir = Join-Path $PSScriptRoot "backend"
-$VenvDir = Join-Path $BackendDir "venv"
-
-if (-not (Test-Path $VenvDir)) {
-    Write-Host "Creating Python virtual environment in $VenvDir..." -ForegroundColor Gray
-    python -m venv $VenvDir
+function Test-Port($Number) {
+    $Client = New-Object System.Net.Sockets.TcpClient
+    try { $Client.Connect("127.0.0.1", $Number); $true } catch { $false } finally { $Client.Dispose() }
 }
+while (Test-Port $Port) { Write-Host "Port $Port is in use, trying $($Port + 1)."; $Port++ }
+$env:PORT = $Port
 
-Write-Host "Upgrading pip and installing python requirements..." -ForegroundColor Gray
-& "$VenvDir\Scripts\python.exe" -m pip install --upgrade pip
-& "$VenvDir\Scripts\python.exe" -m pip install -r "$BackendDir\requirements.txt"
-
-# 2. Setup Frontend
-Write-Host "[2/4] Setting up React frontend dependencies..." -ForegroundColor Green
-$FrontendDir = Join-Path $PSScriptRoot "frontend"
-Push-Location $FrontendDir
-npm install
-Pop-Location
-
+$Started = @()
 try {
-    # 3. Find Free Port for Backend
-    Write-Host "[3/4] Finding free port for Loomflow Backend Engine..." -ForegroundColor Green
-    $BackendPort = 8001
-    while ($true) {
-        $portInUse = Get-NetTCPConnection -LocalPort $BackendPort -ErrorAction SilentlyContinue
-        if (-not $portInUse) {
-            break
+    if ($Dev) {
+        $Address = "http://localhost:5173"
+        $env:LOOMFLOW_RELOAD = "1"
+        $env:VITE_API_BASE_URL = "http://127.0.0.1:$Port"
+        $Started += Start-Process $Python "run.py" -WorkingDirectory $Backend -PassThru -NoNewWindow
+        $Started += Start-Process "node" "node_modules/vite/bin/vite.js --strictPort" -WorkingDirectory $Frontend -PassThru -NoNewWindow
+    } else {
+        $Address = "http://localhost:$Port"
+        $Page = "$Frontend\dist\index.html"
+        $Sources = @(Get-ChildItem "$Frontend\src", "$Frontend\public" -Recurse -File) + @(Get-Item "$Frontend\index.html", "$Frontend\package-lock.json", "$Frontend\vite.config.js")
+        if (-not (Test-Path $Page) -or ($Sources | Where-Object { $_.LastWriteTime -gt (Get-Item $Page).LastWriteTime })) {
+            Write-Host "Building the interface..."
+            Push-Location $Frontend
+            try { npm.cmd run build --silent -- --logLevel error } finally { Pop-Location }
+            Assert-Done "Building the interface"
         }
-        $BackendPort++
+        $Started += Start-Process $Python "run.py" -WorkingDirectory $Backend -PassThru -NoNewWindow
     }
-    Write-Host "Found free backend port: $BackendPort" -ForegroundColor Gray
-    
-    $env:PORT = $BackendPort
-    
-    # Write environment variable for React Frontend
-    $envContent = "VITE_API_BASE_URL=http://127.0.0.1:$BackendPort"
-    Set-Content -Path "$FrontendDir\.env" -Value $envContent
-
-    Write-Host "Starting Backend Engine..." -ForegroundColor Green
-    $BackendProcess = Start-Process -FilePath "$VenvDir\Scripts\python.exe" -ArgumentList "run.py" -WorkingDirectory $BackendDir -PassThru -WindowStyle Hidden
-
-    # 4. Start Frontend in background
-    Write-Host "[4/4] Starting Loomflow Frontend Dev Server..." -ForegroundColor Green
-    $FrontendProcess = Start-Process -FilePath "npm.cmd" -ArgumentList "run dev" -WorkingDirectory $FrontendDir -PassThru -WindowStyle Hidden
-
-    Write-Host ""
-    Write-Host "Loomflow has been launched successfully!" -ForegroundColor Cyan
-    Write-Host "  - Backend Engine:  http://127.0.0.1:$BackendPort" -ForegroundColor Gray
-    Write-Host "  - Frontend Portal: http://localhost:5173" -ForegroundColor Gray
-    Write-Host ""
-    Write-Host "Press ANY KEY or CTRL+C to stop the servers and exit." -ForegroundColor Yellow
-    
-    # Optional: Catch Ctrl+C manually if it bypasses finally in some shells
-    [console]::TreatControlCAsInput = $true
-    while ($true) {
-        if ([console]::KeyAvailable) {
-            $key = [console]::ReadKey($true)
-            break
-        }
-        Start-Sleep -Milliseconds 100
+    for ($i = 0; $i -lt 60 -and -not (Test-Port $Port); $i++) {
+        if ($Started[0].HasExited) { throw "Loomflow could not start. The message above says why." }
+        Start-Sleep -Milliseconds 500
     }
+    Write-Host "`nLoomflow is running at $Address`nPress Ctrl+C to stop it.`n" -ForegroundColor Cyan
+    Start-Process $Address
+    $Started | Wait-Process
 } finally {
-    Write-Host "`nShutting down servers and freeing ports..." -ForegroundColor Cyan
-    if ($BackendProcess) { Stop-Process -Id $BackendProcess.Id -Force -ErrorAction SilentlyContinue }
-    if ($FrontendProcess) { Stop-Process -Id $FrontendProcess.Id -Force -ErrorAction SilentlyContinue }
-    
-    # Force kill any orphaned processes listening on ports to prevent ghost servers
-    Get-NetTCPConnection -LocalPort $BackendPort, 5173 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
-    
-    [console]::TreatControlCAsInput = $false
-    Write-Host "Done! Ports are cleared." -ForegroundColor Green
-    Write-Host "========================================================" -ForegroundColor Cyan
+    # Only what was started here is stopped, together with anything it started itself.
+    foreach ($Process in $Started) { if (-not $Process.HasExited) { taskkill.exe /PID $Process.Id /T /F 2>$null | Out-Null } }
 }

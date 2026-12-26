@@ -1,0 +1,216 @@
+{
+  "name": "Predict exam scores",
+  "description": "Learn from past students, check how accurate the model is, and see what matters most.",
+  "nodes": [
+    {
+      "id": "node_1",
+      "type": "fileInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Students",
+        "parameters": {
+          "filePath": "students.csv",
+          "fileType": "auto",
+          "excelSheet": "",
+          "csvDelimiter": "auto",
+          "csvEncoding": "auto",
+          "csvHeader": true,
+          "csvSkipRows": 0,
+          "pdfExtractionMode": "tables",
+          "process_local": true,
+          "includeSourceFile": false,
+          "schemaOverrides": {}
+        }
+      }
+    },
+    {
+      "id": "node_2",
+      "type": "correlation",
+      "position": {
+        "x": 170,
+        "y": 156.0
+      },
+      "data": {
+        "label": "What moves together",
+        "parameters": {
+          "columns": [
+            "StudyHours",
+            "Attendance",
+            "SleepHours",
+            "PreviousScore",
+            "ExamScore"
+          ],
+          "method": "pearson"
+        }
+      }
+    },
+    {
+      "id": "node_3",
+      "type": "filter",
+      "position": {
+        "x": 170,
+        "y": 0
+      },
+      "data": {
+        "label": "Score missing?",
+        "parameters": {
+          "filterType": "basic",
+          "conditions": [
+            {
+              "column": "ExamScore",
+              "operator": "is_null",
+              "value": "",
+              "logic": "AND"
+            }
+          ],
+          "customExpression": ""
+        }
+      }
+    },
+    {
+      "id": "node_4",
+      "type": "predict",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "data": {
+        "label": "Predict ExamScore",
+        "parameters": {
+          "target": "ExamScore",
+          "features": [
+            "StudyHours",
+            "Attendance",
+            "SleepHours",
+            "PreviousScore",
+            "Tutoring"
+          ],
+          "task": "auto",
+          "model": "linear",
+          "test_size": 25,
+          "seed": 42
+        }
+      }
+    },
+    {
+      "id": "node_5",
+      "type": "browse",
+      "position": {
+        "x": 510,
+        "y": -130
+      },
+      "data": {
+        "label": "Predicted scores",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "node_6",
+      "type": "browse",
+      "position": {
+        "x": 510,
+        "y": 0
+      },
+      "data": {
+        "label": "Accuracy",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "node_7",
+      "type": "visualization",
+      "position": {
+        "x": 510,
+        "y": 130
+      },
+      "data": {
+        "label": "What matters most",
+        "parameters": {
+          "chartType": "barh",
+          "xAxis": "Column",
+          "yAxis": "Importance",
+          "zAxis": "",
+          "aggregation": "none",
+          "colorBy": "",
+          "barmode": "group",
+          "sortBy": "desc",
+          "topN": null,
+          "trendline": false,
+          "title": "What the prediction depends on"
+        }
+      }
+    },
+    {
+      "id": "node_8",
+      "type": "comment",
+      "position": {
+        "x": 0,
+        "y": -260
+      },
+      "style": {
+        "width": 430,
+        "height": 86
+      },
+      "data": {
+        "label": "Comment",
+        "parameters": {
+          "text": "The model learns from students with a score, is tested on students it has not seen, and fills in the missing scores."
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-node_1-output-node_3-input",
+      "source": "node_1",
+      "sourceHandle": "output",
+      "target": "node_3",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_1-output-node_2-input",
+      "source": "node_1",
+      "sourceHandle": "output",
+      "target": "node_2",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_3-false-node_4-input",
+      "source": "node_3",
+      "sourceHandle": "false",
+      "target": "node_4",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_3-true-node_4-score",
+      "source": "node_3",
+      "sourceHandle": "true",
+      "target": "node_4",
+      "targetHandle": "score"
+    },
+    {
+      "id": "e-node_4-predictions-node_5-input",
+      "source": "node_4",
+      "sourceHandle": "predictions",
+      "target": "node_5",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_4-metrics-node_6-input",
+      "source": "node_4",
+      "sourceHandle": "metrics",
+      "target": "node_6",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_4-importance-node_7-input",
+      "source": "node_4",
+      "sourceHandle": "importance",
+      "target": "node_7",
+      "targetHandle": "input"
+    }
+  ]
+}

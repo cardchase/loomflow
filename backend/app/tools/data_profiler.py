@@ -1,57 +1,45 @@
+from typing import Any, Dict
+
 import polars as pl
-from typing import Dict, Any
+
 from app.tools.base import BaseNode
+from app.tools.field_info import distinct
+from app.utils.dtypes import cast_expr, is_numeric, is_string
+
+SCHEMA = {"Column": pl.String, "Type": pl.String, "Null_Count": pl.Int64, "Null_Percentage": pl.Float64, "Valid_Count": pl.Int64,
+          "Valid_Percentage": pl.Float64, "Distinct_Count": pl.Int64, "Blank_Count": pl.Int64, "Min": pl.String, "Max": pl.String,
+          "Mean": pl.Float64, "Median": pl.Float64, "Std_Dev": pl.Float64, "Most_Common": pl.String}
+
 
 class DataProfilerNode(BaseNode):
     MANIFEST = {
         "id": "data_profiler",
         "name": "Data Profiler",
-        "category": "prep",
+        "category": "investigation",
         "icon": "Activity",
-        "description": "Analyzes the dataset and returns a profile describing nulls, completeness, distinct counts, and data types for each column.",
-        "ui_schema": []
+        "description": "Check data quality: gaps, distinct values, range, average and the most common value of each column.",
+        "ui_schema": [],
     }
 
-    def execute(self, inputs: Dict[str, pl.DataFrame]) -> pl.DataFrame:
-        df = inputs.get("input")
-        if df is None:
-            raise ValueError("Awaiting connection: Data Profiler requires an incoming data stream.")
-
-        if len(df) == 0:
-            self.log("Input dataframe is empty. Returning empty profile.")
-            return pl.DataFrame({
-                "Column": [], "Type": [], "Null_Count": [], "Null_Percentage": [], 
-                "Valid_Count": [], "Valid_Percentage": [], "Distinct_Count": []
-            })
-
-        total_rows = len(df)
-        self.log(f"Profiling {total_rows} rows across {len(df.columns)} columns.")
-
-        profile_rows = []
-        for col_name in df.columns:
-            series = df[col_name]
-            null_count = series.null_count()
-            valid_count = total_rows - null_count
-            null_percentage = round((null_count / total_rows) * 100, 2) if total_rows > 0 else 0.0
-            valid_percentage = round((valid_count / total_rows) * 100, 2) if total_rows > 0 else 0.0
-            
-            try:
-                distinct_count = series.n_unique()
-            except Exception:
-                distinct_count = None
-                
-            dtype_str = str(series.dtype)
-
-            profile_rows.append({
-                "Column": col_name,
-                "Type": dtype_str,
-                "Null_Count": null_count,
-                "Null_Percentage": null_percentage,
-                "Valid_Count": valid_count,
-                "Valid_Percentage": valid_percentage,
-                "Distinct_Count": distinct_count
-            })
-
-        profile_df = pl.DataFrame(profile_rows)
-        self.log("Profiling complete.")
-        return profile_df
+    def execute(self, inputs: Dict[str, Any]) -> pl.DataFrame:
+        df = self.input_frame(inputs)
+        rows = []
+        for name in df.columns:
+            self.check_cancelled()
+            s = df[name]
+            nulls, total = s.null_count(), df.height
+            percent = lambda n: round(n / total * 100, 2) if total else 0.0
+            low = high = common = None
+            valid = s.drop_nulls()
+            if valid.len() and not s.dtype.is_nested():
+                as_text = lambda v: pl.select(cast_expr(pl.lit(v, dtype=s.dtype), s.dtype, pl.String)).item()
+                low, high = as_text(valid.min()), as_text(valid.max())
+                counts = valid.value_counts(sort=True)
+                common = as_text(counts[name][0]) if counts.height < total or total == 1 else None
+            number = is_numeric(s.dtype) and valid.len() > 0
+            stat = lambda f: round(float(f), 6) if number and f is not None else None
+            rows.append((name, str(s.dtype), nulls, percent(nulls), total - nulls, percent(total - nulls), distinct(s),
+                         int((valid.cast(pl.String).str.strip_chars() == "").sum()) if is_string(s.dtype) else 0, low, high,
+                         stat(valid.mean() if number else None), stat(valid.median() if number else None),
+                         stat(valid.std() if number else None), common))
+        return pl.DataFrame(rows, schema=SCHEMA, orient="row")

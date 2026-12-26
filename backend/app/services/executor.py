@@ -1,18 +1,22 @@
-import json
-import os
-from typing import Dict, Any
+"""Runs a saved workflow without the canvas."""
+import uuid
+from typing import Any, Dict
+
+from app import workflows
+from app.cache import cache_manager
 from app.engine import execute_pipeline
 
-def run_pipeline_by_id(workflow_id: str):
-    """Loads a saved workflow JSON and runs it headlessly."""
-    workflows_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "workflows")
-    filepath = os.path.join(workflows_dir, f"{workflow_id}.json")
-    
-    if not os.path.exists(filepath):
-        raise FileNotFoundError(f"Workflow {workflow_id} not found at {filepath}")
-        
-    with open(filepath, "r", encoding="utf-8") as f:
-        workflow_data = json.load(f)
-        
-    # The pipeline executor expects a dict with 'nodes' and 'edges'
-    execute_pipeline(workflow_data)
+
+def run_pipeline_by_id(workflow_id: str) -> Dict[str, Any]:
+    data = workflows.load(workflow_id)
+    for node in data["nodes"]:
+        # A scheduled run always works on fresh data.
+        for settings in (node.get("parameters"), (node.get("data") or {}).get("parameters")):
+            if isinstance(settings, dict):
+                settings.pop("isCached", None)
+    # Its own session, so it never mixes with an open tab.
+    session_id = f"schedule-{uuid.uuid4().hex}"
+    try:
+        return execute_pipeline({**data, "session_id": session_id, "workflow_name": data.get("name") or workflow_id})
+    finally:
+        cache_manager.drop(session_id)

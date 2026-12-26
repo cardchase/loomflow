@@ -1,7 +1,6 @@
-from typing import Dict, Any, List
+from typing import Dict, Any
 import polars as pl
 import time
-import os
 import pandas as pd
 from app.tools.base import BaseNode
 
@@ -10,6 +9,11 @@ try:
     XGB_AVAILABLE = True
 except ImportError:
     XGB_AVAILABLE = False
+
+def is_text(column) -> bool:
+    types = pd.api.types
+    return not (types.is_numeric_dtype(column) or types.is_bool_dtype(column) or types.is_datetime64_any_dtype(column))
+
 
 class PredictorTool(BaseNode):
     """
@@ -40,14 +44,14 @@ class PredictorTool(BaseNode):
             {
                 "field": "algorithm",
                 "label": "Machine Learning Algorithm",
-                "type": "enum",
+                "type": "select",
                 "options": ["XGBoost (GPU Accelerated)", "Random Forest", "Gradient Boosting", "Linear/Logistic Regression", "Naive Bayes"],
                 "default": "XGBoost (GPU Accelerated)"
             },
             {
                 "field": "null_handling",
                 "label": "Feature Null Handling Strategy",
-                "type": "enum",
+                "type": "select",
                 "options": [
                     "Drop Rows with NULLs", 
                     "Impute with Mean / Mode", 
@@ -59,7 +63,7 @@ class PredictorTool(BaseNode):
             {
                 "field": "bias",
                 "label": "Commentary Bias",
-                "type": "enum",
+                "type": "select",
                 "options": ["None (No Commentary)", "Neutral Analyst", "Home Team Fanatic", "Away Team Fanatic"],
                 "default": "None (No Commentary)"
             }
@@ -97,7 +101,6 @@ class PredictorTool(BaseNode):
             pdf = pdf.dropna(subset=features)
             self.log(f"Dropped {original_len - len(pdf)} rows containing NULLs in features.")
         elif null_handling == "Impute with Mean / Mode":
-            import pandas as pd
             for col in features:
                 if col not in pdf.columns: continue
                 if pd.api.types.is_numeric_dtype(pdf[col]):
@@ -107,7 +110,6 @@ class PredictorTool(BaseNode):
                     if not mode_vals.empty:
                         pdf[col] = pdf[col].fillna(mode_vals.iloc[0])
         elif null_handling == "Random Fill (Min to Max)":
-            import pandas as pd
             import numpy as np
             for col in features:
                 if col not in pdf.columns: continue
@@ -131,7 +133,6 @@ class PredictorTool(BaseNode):
                         random_vals = np.random.choice(valid_vals, size=n_nulls)
                         pdf.loc[null_mask, col] = random_vals
         elif null_handling == "Fill with Zero / Empty":
-            import pandas as pd
             for col in features:
                 if col not in pdf.columns: continue
                 if pd.api.types.is_numeric_dtype(pdf[col]):
@@ -146,7 +147,7 @@ class PredictorTool(BaseNode):
         # We must one-hot encode.
         if algorithm != "XGBoost (GPU Accelerated)":
             self.log("Applying One-Hot Encoding for Scikit-Learn compatibility...")
-            pdf = pd.get_dummies(pdf, columns=[col for col in features if pdf[col].dtype == 'object' or pd.api.types.is_categorical_dtype(pdf[col])])
+            pdf = pd.get_dummies(pdf, columns=[col for col in features if is_text(pdf[col])])
             # update features list to include the new one-hot encoded columns
             new_features = []
             for col in pdf.columns:
@@ -157,7 +158,7 @@ class PredictorTool(BaseNode):
             features = new_features
         else:
             for col in features:
-                if col in pdf.columns and pdf[col].dtype == 'object':
+                if col in pdf.columns and is_text(pdf[col]):
                     pdf[col] = pdf[col].astype('category')
                 
         # Train and Predict for each target
@@ -180,11 +181,14 @@ class PredictorTool(BaseNode):
             X_train = pdf.loc[train_mask, features]
             y_train = pdf.loc[train_mask, target]
             
-            is_classification = pd.api.types.is_object_dtype(y_train) or pd.api.types.is_categorical_dtype(y_train) or pd.api.types.is_bool_dtype(y_train)
+            is_classification = is_text(y_train) or pd.api.types.is_bool_dtype(y_train)
             
             if algorithm == "XGBoost (GPU Accelerated)":
                 if is_classification:
+                    # XGBoost learns class numbers, so names are swapped back after predicting.
                     y_train = y_train.astype('category')
+                    classes = y_train.cat.categories
+                    y_train = y_train.cat.codes
                     model = xgb.XGBClassifier(enable_categorical=True, tree_method="hist", device="cuda", random_state=42)
                 else:
                     model = xgb.XGBRegressor(enable_categorical=True, tree_method="hist", device="cuda", random_state=42)
@@ -216,6 +220,8 @@ class PredictorTool(BaseNode):
             if algorithm != "XGBoost (GPU Accelerated)":
                 X_all = X_all.fillna(0)
             predictions = model.predict(X_all)
+            if is_classification and algorithm == "XGBoost (GPU Accelerated)":
+                predictions = classes[predictions.astype(int)]
             
             # Append predictions column
             pred_col_name = f"PRED_{target}"
@@ -226,14 +232,13 @@ class PredictorTool(BaseNode):
         if bias != "None (No Commentary)":
             self.log(f"Generating AI Commentary with bias: {bias}...")
             try:
-                from google import genai
                 import json
-                
-                api_key = os.environ.get("GOOGLE_API_KEY")
-                if not api_key:
-                    self.log("Warning: GOOGLE_API_KEY not set. Cannot generate AI commentary.")
+                from app.utils import gemini
+
+                if not gemini.api_key():
+                    self.log("Warning: GEMINI_API_KEY is not set, so there is no AI commentary.")
                 else:
-                    client = genai.Client(api_key=api_key)
+                    client = gemini.client()
                     
                     # We will batch requests (e.g. 20 rows at a time) to avoid extreme delays
                     batch_size = 20
@@ -261,14 +266,11 @@ class PredictorTool(BaseNode):
                         
                         prompt = f"{system_prompt}\n\nHere is the data batch (JSON):\n{batch_json}"
                         
-                        response = client.models.generate_content(
-                            model='gemini-2.5-flash', # Use flash for faster bulk generation
-                            contents=prompt,
-                        )
+                        text = gemini.generate(client, gemini.DEFAULT_MODEL, prompt)
                         
                         # Parse JSON response
                         try:
-                            text = response.text.strip()
+                            text = text.strip()
                             if text.startswith("```json"): text = text[7:]
                             if text.startswith("```"): text = text[3:]
                             if text.endswith("```"): text = text[:-3]

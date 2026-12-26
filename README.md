@@ -1,79 +1,121 @@
 <div align="center">
-  <img src="frontend/public/assets/loomflow_icon.svg" width="80" alt="Loomflow Logo">
-  
-  # ⛵ Loomflow (Beta: Local AI Branch)
-  
-  **A self-hosted, visual ETL and workflow synthesizer built on Polars, React Flow, and Local LLMs.**
+  <img src="frontend/public/assets/loomflow_icon.svg" width="80" alt="Loomflow logo">
+
+  # Loomflow
+
+  **Build data workflows by connecting tools on a canvas. Free, open source, and running on your own computer.**
 
   [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-  [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](http://makeapullrequest.com)
   [![Made with Polars](https://img.shields.io/badge/Engine-Polars-blue)](https://pola.rs/)
 </div>
 
-> [!WARNING]
-> **🚧 ACTIVE DEVELOPMENT (`beta` branch)**
-> You are currently viewing the `beta` branch. This branch is dedicated to our transition to a **100% local, private, and self-hostable AI architecture**. 
-> 
-> We are decoupling all agentic synthesis features from proprietary cloud APIs. Our primary objective here is building native support for **local open-weights models** (via Ollama, LM Studio, llama.cpp) using standardized OpenAI-compatible local endpoints. Your data and schemas should never leave your machine.
+![A sales report in Loomflow: orders and customers are joined, totalled and drawn as a chart](docs/screenshot.png)
 
----
+Loomflow is inspired by Alteryx. Drag in a file, a database table or a cloud bucket, clean it, join it, analyse it, and save or chart the result. You can see the rows at every step, and no code is needed. When you do want code, there is a Python tool.
 
-## 🎯 The Vision: Autonomous, Local-First Data Engineering
+## Start
 
-Loomflow brings the drag-and-drop visual pipeline building of massive enterprise tools directly to your local machine, powered by the sub-millisecond execution of **Polars**. 
-
-On this branch, we are building the **Autonomous Workflow Synthesizer**. Instead of manually dragging nodes, you give a local LLM a natural language objective. The agent uses an **In-Memory Sandbox** to profile data slices, test transformations, catch its own exceptions, and then automatically compile the verified execution trace into a React Flow DAG on your canvas.
-
-### Why Local?
-If you are dealing with company logs, CRM support tickets, or lab data, sending your schema and data to cloud LLMs is a non-starter. Loomflow's synthesizer is being built to run entirely on local consumer hardware (Llama 3, Qwen, Gemma) so you retain complete data sovereignty.
-
----
-
-## 🛠️ Beta Roadmap & How to Contribute
-
-We are actively looking for contributors to help us build out the multi-domain sandbox and local model orchestration. Pick a task below and open a PR!
-
-### 1. Provider-Agnostic LLM Orchestrator (`backend/agent/`)
-- [ ] Implement the ReAct loop supporting local OpenAI-compatible endpoints (`http://localhost:1234/v1`).
-- [ ] Map Python Pydantic tool definitions to standard JSON schema for local model function calling.
-- [ ] Build the self-healing error loop (catching Polars exceptions and feeding the stack trace back to the LLM).
-
-### 2. The Sandbox Engine (`backend/agent/sandbox/`)
-- [ ] `SandboxSession`: In-memory `pl.LazyFrame` micro-cache (max 200 rows) for zero-latency agent iterations.
-- [ ] `inspect_source_metadata()`: Tool for the LLM to read columns, dtypes, and null ratios.
-- [ ] `test_polars_transformation()`: Safe execution environment for the LLM to test its generated nodes before committing them to the canvas.
-
-### 3. Multi-Domain Canvas Nodes
-We are expanding Loomflow beyond basic ETL. Help us build the execution logic for:
-- **Business & CRM:** `SLATimerNode`, `RuleRouterNode` (multi-port branching), `LocalTextClassificationNode`.
-- **STEM & Math:** `SymbolicFormulaNode` (integrating `sympy` for calculus and equation solving with KaTeX rendering).
-- **Predictive ML:** `WindowFeaturesNode`, `MLPredictorNode` (XGBoost/Poisson).
-
-*(Developers do **NOT** need to write React to build nodes! Build a Python class in `backend/app/tools/`, define a `MANIFEST` dictionary, and the platform auto-generates the UI).*
-
----
-
-## 🚀 Quick Start (Development)
-
-Run both the backend and frontend simultaneously with our automated scripts:
+You need [Python 3.11 or newer](https://www.python.org/downloads/) and [Node.js 22 or newer](https://nodejs.org/).
 
 **Windows (PowerShell)**
+
 ```powershell
+git clone https://github.com/cardchase/loomflow.git
+cd loomflow
 .\run.ps1
+```
 
-macOS / Linux (Bash)
+If Windows says that running scripts is disabled, use `powershell -ExecutionPolicy Bypass -File .\run.ps1`.
 
-Bash
-chmod +x run.sh
+**macOS and Linux**
+
+```bash
+git clone https://github.com/cardchase/loomflow.git
+cd loomflow
 ./run.sh
-For manual startup, run uvicorn in the /backend and npm run dev in the /frontend.
+```
 
-🧩 Architecture
-Code snippet
-graph TD
-    A[React Canvas UI] -->|Prompt + Data Source| B[Local LLM / LM Studio]
-    B -->|Tool Call| C[Agent Sandbox Engine]
-    C -->|Test on 100-row slice| D[Polars In-Memory Eval]
-    D -->|Error Trace| B
-    D -->|Verified Trace| E[DAG Layout Compiler]
-    E -->|JSON Nodes & Edges| A
+The first start installs everything, which takes a minute or more. Loomflow then opens at http://localhost:8000. Pick one of the examples on the empty canvas to see it work.
+
+## What it can do
+
+| Group | Tools |
+| --- | --- |
+| In and out | Files (CSV, Excel, Parquet, JSON, XML, PDF, Word and more), text, folders, PostgreSQL, MySQL, SQL Server, Oracle, SQLite |
+| Preparation | Filter, Select, Formula, Sort, Unique, Cleanse, Fill Missing Values, Sample, Rank, Tile, Multi-Row and Multi-Field Formula, Generate Rows and more |
+| Join | Join, Union, Append Fields, Find Replace |
+| Parse | Text to Columns, Regex, Date Time, JSON |
+| Transform | Summarize, Pivot, Unpivot, Transpose, Running Total, Weighted Average, Count Records |
+| Data quality | Validate Data, Find Outliers, Fuzzy Match, Mask Personal Data |
+| Statistics | Field Info, Data Profiler, Frequency Table, Correlation, Hypothesis Test |
+| Data science | Split Train / Test, Predict, Measure Accuracy, Find Groups, Forecast |
+| Reporting | 15 kinds of chart, Report Builder |
+| Cloud | Amazon S3 (and MinIO, Cloudflare R2), Azure Blob Storage, Google Cloud Storage, Google Sheets |
+| AI and code | Gemini AI, Image Ingest, LLM Chunker, Web API, Python Code |
+
+Every tool and formula function is described in the [tool reference](docs/Nodes_Reference.md).
+
+- **Insights** shows how full each column is and how its values are spread, without adding a tool.
+- **Schedules** run a saved workflow every hour, day, week or month while Loomflow is running.
+- **Cache & run** keeps the result of a slow step until something before it changes.
+- **Containers** group tools. Switch one off to skip its tools, or fold it to save space.
+- **Undo, tabs, dark mode, automatic backups**, and workflow files you can share.
+
+### Shortcuts
+
+| Keys | What they do |
+| --- | --- |
+| `Ctrl Enter` | Run |
+| `Ctrl S`, `Ctrl O` | Save to Loomflow, open |
+| `Ctrl Z`, `Ctrl Y` | Undo, redo |
+| `Ctrl C`, `Ctrl X`, `Ctrl V`, `Ctrl A` | Copy, cut, paste, select all |
+| `Ctrl G` | Put the selected tools in a container |
+| `/` | Find a tool |
+
+On a Mac, use `Cmd` instead of `Ctrl`.
+
+## Your data and passwords
+
+- Your data stays on the computer that runs Loomflow, unless a workflow sends it somewhere, for example to a database, a bucket or Gemini.
+- Passwords and keys you type into a tool are part of the workflow. When you save, Loomflow asks whether to include them. To keep them out altogether, type `env:MY_PASSWORD` and set an environment variable called `MY_PASSWORD`.
+- Loomflow has no sign-in of its own, and the Python tool can run any code. It only accepts connections from your own computer. Don't open it to a network you don't trust.
+
+## Settings
+
+Set these as environment variables, or in a file called `backend/.env`.
+
+| Name | What it does | Usual value |
+| --- | --- | --- |
+| `PORT` | The port to use | `8000` |
+| `HOST` | The address to listen on | `127.0.0.1` |
+| `LOOMFLOW_ALLOWED_HOSTS` | Extra host names people may use to reach it, separated by commas | none |
+| `LOOMFLOW_DATA_DIR` | Where uploads, results, saved workflows and schedules are kept | `backend` |
+| `GEMINI_API_KEY` | For the AI assistant and the Gemini tools | none |
+
+Reading images with a model on your own graphics card needs extra packages: `pip install -r backend/requirements-local-ai.txt`. Reading Microsoft Access files needs Windows and Microsoft's Access driver.
+
+## Working on the code
+
+`./run.sh --dev` (or `.\run.ps1 -Dev`) starts Loomflow with live reloading at http://localhost:5173.
+
+A new tool is one Python file. Its settings panel is made from the tool's description, so no interface code is needed. See [CONTRIBUTING.md](CONTRIBUTING.md) and [how Loomflow works](docs/loomflow_technical_overview.md).
+
+```bash
+# Engine tests
+cd backend && pip install -r requirements-dev.txt && pytest -n 4
+
+# Database and cloud tests, against real services in Docker
+docker compose -f tests/services.compose.yml up -d --wait
+LOOMFLOW_TEST_SERVICES=1 pytest tests/test_connectors.py
+
+# Browser tests
+cd frontend && npx playwright install chromium && npm run e2e
+```
+
+## Where it is heading
+
+The [roadmap](https://github.com/cardchase/loomflow/issues/17) covers an assistant that builds workflows with AI models on your own computer, so data never has to leave it. Contributions are welcome.
+
+## License
+
+[MIT](LICENSE)

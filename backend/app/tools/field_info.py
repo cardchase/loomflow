@@ -1,84 +1,37 @@
+from typing import Any, Dict
+
 import polars as pl
-from typing import Dict, Any
+
 from app.tools.base import BaseNode
 
-class FieldInfoNode(BaseNode):
-    """
-    FieldInfoNode outputs a metadata summary of the incoming dataframe.
-    Similar to Alteryx's Field Info tool, it takes an input and returns
-    a new dataframe where each row describes a column from the input.
-    """
 
+def distinct(series: pl.Series) -> Any:
+    try:
+        return series.drop_nulls().n_unique()
+    except Exception:
+        return None  # Some nested types can't be compared.
+
+
+class FieldInfoNode(BaseNode):
     MANIFEST = {
         "id": "fieldInfo",
         "name": "Field Info",
-        "description": "Output the schema metadata (Name, Type, Null Count, etc.) of the incoming data stream.",
+        "description": "List the columns: name, type, gaps and an example value.",
         "icon": "Info",
         "category": "investigation",
-        "ui_schema": []
+        "ui_schema": [],
     }
 
-    def execute(self, inputs: Dict[str, pl.DataFrame]) -> pl.DataFrame:
-        df = inputs.get("input")
-        if df is None:
-            # Fallback to the first available input dataframe if "input" isn't found
-            if inputs:
-                df = list(inputs.values())[0]
-            else:
-                raise ValueError("Field Info requires an input dataframe.")
-            
-        self.log(f"Extracting field info for {df.width} columns...")
-        
-        # We need to construct metadata for each column
-        names = df.columns
-        types = [str(dtype) for dtype in df.dtypes]
-        total_rows = df.height
-        
-        # Calculate null counts efficiently
-        null_counts = df.null_count().row(0)
-        
-        # Calculate unique counts efficiently
-        unique_counts = df.select(pl.all().n_unique()).row(0)
-        
-        # Calculate fill rate
-        fill_rates = [
-            f"{((total_rows - nc) / total_rows * 100):.2f}%" if total_rows > 0 else "0.00%"
-            for nc in null_counts
-        ]
-        
-        # Try to get a sample value from the first valid row for each column
-        sample_values = []
-        for col in df.columns:
-            # Find first non-null value if possible
-            valid_series = df.get_column(col).drop_nulls()
-            if valid_series.len() > 0:
-                val = valid_series[0]
-                # Truncate string representations to keep it tidy
-                val_str = str(val)
-                if len(val_str) > 50:
-                    val_str = val_str[:47] + "..."
-                sample_values.append(val_str)
-            else:
-                sample_values.append(None)
-                
-        # Optional: Bring in semantic metadata if the execution engine attached it
-        semantic_metadata = getattr(self, "_incoming_semantic_metadata", {})
-        
-        semantic_types = []
-        for name in names:
-            semantic_types.append(semantic_metadata.get(name, "standard"))
-            
-        # Construct the output DataFrame
-        metadata_df = pl.DataFrame({
-            "Name": names,
-            "Type": types,
-            "Semantic_Type": semantic_types,
-            "Total_Rows": [total_rows] * len(names),
-            "Null_Count": null_counts,
-            "Fill_Rate": fill_rates,
-            "Unique_Values": unique_counts,
-            "Sample_Value": sample_values
-        })
-        
-        self.log(f"Successfully generated field info for {len(names)} fields.")
-        return metadata_df
+    def execute(self, inputs: Dict[str, Any]) -> pl.DataFrame:
+        df = self.input_frame(inputs)
+        rows = []
+        for name in df.columns:
+            series = df[name]
+            first = series.drop_nulls().head(1).to_list()
+            sample = str(first[0]) if first else None
+            filled = (df.height - series.null_count()) / df.height * 100 if df.height else 0
+            rows.append((name, str(series.dtype), self.upstream_semantic_metadata.get(name, "standard"), df.height, series.null_count(),
+                         f"{filled:.2f}%", distinct(series), sample[:47] + "..." if sample and len(sample) > 50 else sample))
+        return pl.DataFrame(rows, orient="row", schema={
+            "Name": pl.String, "Type": pl.String, "Semantic_Type": pl.String, "Total_Rows": pl.Int64, "Null_Count": pl.Int64,
+            "Fill_Rate": pl.String, "Unique_Values": pl.Int64, "Sample_Value": pl.String})

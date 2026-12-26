@@ -1,0 +1,6 @@
+# Only for the local (no cloud) models in Image Caption and Report Builder. A large download.
+torch
+transformers
+accelerate
+qwen-vl-utils
+pillow

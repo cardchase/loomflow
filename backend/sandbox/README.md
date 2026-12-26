@@ -1,10 +1,10 @@
-# Loomflow Tool Sandbox
+# Sandbox for new tools
 
-This directory is an isolated sandbox environment for developing new tools without risking crashes to the main application execution engine.
+Try out a tool here before it becomes part of Loomflow.
 
-## How it works
+1. Write a class in any Python file in this folder. It inherits from `app.tools.base.BaseNode`, like `new_tool.py`.
+2. Start Loomflow and open `/sandbox`, for example http://localhost:8000/sandbox. Your tool is in the tool panel, under Sandbox.
+3. Put it on the canvas, connect some data and run it. Changes to the file are picked up without a restart. Reload the page if you changed its settings.
+4. When it works, move the file to `app/tools/` and add the class to `NODE_CLASSES` in `app/tools/__init__.py`.
 
-1. **Develop in Isolation**: Write your tool class in `new_tool.py` (or any other Python file in this directory). Ensure it inherits from `app.tools.base.BaseNode`.
-2. **Visual Harness**: Navigate to `http://localhost:5173/sandbox` in your browser. This hidden route provides a UI harness that mimics the main configuration window.
-3. **Execute Safely**: When you click "Test Execution" in the UI harness, it calls `POST /api/sandbox/execute`. This endpoint dynamically loads your code from this folder and runs it.
-4. **Deploy**: Once your tool works perfectly, copy it to `app/tools/` and register it in `app/tools/__init__.py`.
+A file with an error is left out, and the reason is in the engine's log.

@@ -22,11 +22,11 @@ Please write the Python file for a new node that does: [DESCRIBE YOUR NODE'S PUR
 2. Define a `MANIFEST` dictionary at the class level containing:
    - `id`: unique string ID (e.g., "myNewTool").
    - `name`: Human readable name.
-   - `category`: One of ["inout", "prep", "join", "transform", "analysis"].
+   - `category`: One of ["inout", "prep", "join", "parse", "transform", "quality", "investigation", "datascience", "reporting", "cloud", "ai", "developer"].
    - `icon`: A valid Lucide React icon name (e.g., "Filter", "Database").
    - `description`: Brief description of what it does.
-   - `ui_schema`: A list of parameter definition dictionaries to render the frontend UI. Supported types include "string", "number", "boolean", "select", "column_select" (for choosing a column from the dataframe).
-3. Override the `execute(self, inputs: Dict[str, pl.DataFrame]) -> pl.DataFrame` method.
+   - `ui_schema`: A list of parameter definition dictionaries to render the frontend UI. Supported types include "string", "number", "boolean", "select" (with "options"), "textarea", "password", "expression", "column_select" and "column_multi_select" (for choosing columns). Add "show_if": {"other_field": ["value"]} to show a setting only when it matters, and "help" for a short hint.
+3. Override the `execute(self, inputs: Dict[str, pl.DataFrame]) -> pl.DataFrame` method. A tool with several outputs lists them under "outputs" in the manifest and returns a dictionary with one DataFrame for each.
 4. Extract parameters using `self.parameters.get("fieldName")`.
 5. Process the `inputs["input"]` polars DataFrame and return the modified DataFrame.
 6. Use `self.log("message")` to output status updates to the user.
@@ -62,5 +62,7 @@ Please generate the complete python file!
 ### Next Steps:
 1. Copy the generated code.
 2. Save it as a `.py` file inside the `backend/app/tools/` directory.
-3. Start the application. The frontend will dynamically parse your file, inject it into the tool sidebar, and render its configuration UI automatically!
-4. Open a Pull Request on GitHub to share your new tool with the community.
+3. Import the class in `backend/app/tools/__init__.py` and add it to `NODE_CLASSES`.
+4. Start the application. The tool shows up in the tool panel, with a settings form made from its `ui_schema`. Icons come from the list in `frontend/src/lib/icons.js`; add yours there if it is missing.
+5. Add a test in `backend/tests/test_tools.py`, and run `python scripts/make_reference.py` in `backend` to update the tool reference.
+6. Open a Pull Request on GitHub to share your new tool with the community.

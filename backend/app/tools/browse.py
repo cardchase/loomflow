@@ -1,6 +1,9 @@
+from typing import Any, Dict
+
 import polars as pl
-from typing import Dict, Any
+
 from app.tools.base import BaseNode
+
 
 class BrowseNode(BaseNode):
     MANIFEST = {
@@ -8,15 +11,10 @@ class BrowseNode(BaseNode):
         "name": "Browse",
         "category": "inout",
         "icon": "Search",
-        "description": "View and browse full dataset profile.",
-        "ui_schema": [
-            {"field": "info", "type": "display_only", "label": "Information", "default": "View Data in Results Panel"}
-        ]
+        "description": "Look at the data, a chart or a report at this point in the flow.",
+        "outputs": [],
+        "ui_schema": [{"field": "info", "type": "display_only", "label": "Run the workflow, then select this tool to see its data below."}],
     }
 
-    def execute(self, inputs: Dict[str, pl.DataFrame]) -> pl.DataFrame:
-        df = inputs.get("input")
-        if df is None:
-            raise ValueError("Awaiting connection: Browse node requires an incoming data stream.")
-        self.log(f"Browse node received dataframe: {df.height} rows, {df.width} columns.")
-        return df
+    def execute(self, inputs: Dict[str, Any]) -> pl.DataFrame:
+        return self.input_frame(inputs)
