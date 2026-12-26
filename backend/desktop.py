@@ -56,8 +56,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    if os.name == "posix":
-        os.setsid()  # A group of its own, so that stopping it reaches everything it started and nothing else.
+    if os.name == "posix" and os.getpgrp() != os.getpid():
+        os.setsid()  # A group of its own, so that stopping it reaches everything it started and nothing else. The Mac app has made one already.
     open_log()
     try:
         main()
