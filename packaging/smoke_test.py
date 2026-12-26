@@ -130,9 +130,9 @@ def quit_app(app):
 
 
 def check_libraries():
-    # Files from this computer's own C++ installation would hide that the program lacks them.
+    # Files from this computer's own C++ installation would hide that the program lacks them. msvcp_win.dll is part of every Windows.
     loaded = powershell(f"Get-Process -Id {','.join(engines())} | ForEach-Object {{ $_.Modules.FileName }}")
-    outside = [m for m in loaded if os.path.basename(m).lower().startswith(("vcruntime", "msvcp", "vcomp", "concrt")) and not m.lower().startswith(HOME.lower())]
+    outside = [m for m in loaded if os.path.basename(m).lower().startswith(("vcruntime", "msvcp", "vcomp", "concrt")) and not m.lower().endswith("\\msvcp_win.dll") and not m.lower().startswith(HOME.lower())]
     assert not outside, f"loaded from outside the program folder: {outside}"
     print(f"{len(loaded)} libraries loaded, C++ ones all from the program folder")
 
