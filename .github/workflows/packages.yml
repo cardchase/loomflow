@@ -1,23 +1,23 @@
-# Tests Loomflow on Windows and builds the installer. Pushing a tag such as v1.5.0 also publishes it as a release.
-name: Windows
+# Tests Loomflow, and builds and tries the packages for Windows, macOS and Linux. Pushing a tag such as v1.5.0 also publishes them as a release.
+name: Packages
 
 on:
   push:
     tags: ["v*"]
   pull_request:
-    paths: ["backend/**", "frontend/**", "packaging/**", "run.ps1", ".github/workflows/windows.yml"]
+    paths: ["backend/**", "frontend/**", "packaging/**", "run.ps1", ".github/workflows/packages.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}
+  group: packages-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tests:
-    name: Start script and tests
+    name: Start script and tests on Windows
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -56,8 +56,8 @@ jobs:
           npx playwright install chromium
           npm run e2e
 
-  installer:
-    name: Installer
+  windows:
+    name: Windows installer
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -76,12 +76,45 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
-        with: { name: screenshots, path: build/screenshots, if-no-files-found: ignore, retention-days: 14 }
+        with: { name: screenshots-windows, path: build/screenshots, if-no-files-found: ignore, retention-days: 14 }
+
+  mac-and-linux:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux packages, os: ubuntu-24.04, folder: linux, id: linux }
+          - { name: Mac app for Apple silicon, os: macos-15, folder: macos, id: mac-apple-silicon }
+          - { name: Mac app for Intel, os: macos-15-intel, folder: macos, id: mac-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+
+      - name: Tools for the packages
+        if: matrix.folder == 'linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq desktop-file-utils imagemagick xvfb
+
+      - name: Build
+        run: packaging/build.sh
+
+      - uses: actions/upload-artifact@v7
+        with: { name: "loomflow-${{ matrix.id }}", path: build/release, compression-level: 0, retention-days: 14 }
+
+      - name: Install, use and remove
+        run: packaging/${{ matrix.folder }}/test_release.sh
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "screenshots-${{ matrix.id }}", path: build/screenshots, if-no-files-found: ignore, retention-days: 14 }
 
   release:
     name: Publish the release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [tests, installer]
+    needs: [tests, windows, mac-and-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -91,10 +124,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { name: loomflow-windows, path: release }
+        with: { pattern: "loomflow-*", path: release, merge-multiple: true }
       - name: Publish
         run: |
           version=$(jq -r .version frontend/package.json)
           [ "$TAG" = "v$version" ] || { echo "The tag is $TAG but frontend/package.json says $version"; exit 1; }
-          (cd release && sha256sum -c SHA256SUMS.txt)
+          ls -l release
+          [ "$(ls release | wc -l)" = 6 ] || { echo "A package is missing"; exit 1; }
+          (cd release && sha256sum * > /tmp/SHA256SUMS.txt && mv /tmp/SHA256SUMS.txt .)
           gh release create "$TAG" release/* --verify-tag --title "Loomflow $version" --notes-file packaging/release-notes.md

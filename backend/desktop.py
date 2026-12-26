@@ -1,10 +1,11 @@
 """
-Starts Loomflow for the Windows app, which has no console window. See packaging/windows.
+Starts Loomflow for the installed app on Windows, macOS and Linux, which has no console window. See packaging.
 
 The app holds this program's standard input open. When that closes, because the app
 was quit or has crashed, Loomflow finishes what it is sending and stops.
 """
 import os
+import signal
 import sys
 import threading
 
@@ -46,9 +47,17 @@ def main() -> None:
 
     threading.Thread(target=wait_for_close, daemon=True).start()
     server.run()
+    sys.stdout.flush()
+    if os.name == "posix":
+        # Scripts of the Python tool that are still running. On Windows the app ends them.
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        os.killpg(0, signal.SIGTERM)
+    os._exit(0)  # A workflow that is still running would otherwise keep Loomflow alive until it is done.
 
 
 if __name__ == "__main__":
+    if os.name == "posix":
+        os.setsid()  # A group of its own, so that stopping it reaches everything it started and nothing else.
     open_log()
     try:
         main()

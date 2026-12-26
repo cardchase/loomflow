@@ -31,7 +31,7 @@ LZMANumBlockThreads=4
 LZMAUseSeparateProcess=yes
 CloseApplications=no
 OutputDir=..\..\build\release
-OutputBaseFilename=Loomflow-{#Version}-Setup
+OutputBaseFilename=Loomflow-{#Version}-Windows-Setup
 
 [Tasks]
 Name: desktopicon; Description: "Add an icon to the desktop"

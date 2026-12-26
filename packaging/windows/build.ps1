@@ -74,11 +74,9 @@ Assert-Done "Compiling Loomflow.exe"
 Step "Installer and portable zip"
 $Iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $Iscc) { throw "Inno Setup 6 was not found. Get it from https://jrsoftware.org/isdl.php" }
-$Zip = Start-Process "$env:SystemRoot\System32\tar.exe" -ArgumentList "-a", "-cf", "`"$Release\Loomflow-$Version-Portable.zip`"", "-C", "`"$Build`"", "Loomflow" -PassThru -NoNewWindow
+$Zip = Start-Process "$env:SystemRoot\System32\tar.exe" -ArgumentList "-a", "-cf", "`"$Release\Loomflow-$Version-Windows-Portable.zip`"", "-C", "`"$Build`"", "Loomflow" -PassThru -NoNewWindow
 & $Iscc /Qp "/DVersion=$Version" "$PSScriptRoot\loomflow.iss"; Assert-Done "Inno Setup"
 $Zip.WaitForExit()
 if ($Zip.ExitCode -ne 0) { throw "Making the zip failed." }
 
-$Sums = Get-ChildItem $Release -File | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }
-Set-Content "$Release\SHA256SUMS.txt" $Sums
 Get-ChildItem $Release | Format-Table Name, @{ n = "MB"; e = { [math]::Round($_.Length / 1MB, 1) } }

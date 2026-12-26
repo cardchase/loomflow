@@ -4,8 +4,8 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
 $Root = (Resolve-Path "$PSScriptRoot\..\..").Path
-$Setup = (Get-Item "$Root\build\release\Loomflow-*-Setup.exe").FullName
-$Zip = (Get-Item "$Root\build\release\Loomflow-*-Portable.zip").FullName
+$Setup = (Get-Item "$Root\build\release\Loomflow-*-Windows-Setup.exe").FullName
+$Zip = (Get-Item "$Root\build\release\Loomflow-*-Windows-Portable.zip").FullName
 $App = "$env:LOCALAPPDATA\Programs\Loomflow"
 $Data = "$env:LOCALAPPDATA\Loomflow"
 $Shots = "$Root\build\screenshots"
@@ -19,7 +19,7 @@ function Install {
 # The tests use a copy of Python that is not part of the program.
 Copy-Item "$Root\build\Loomflow\python" "$Root\build\test-python" -Recurse
 function Smoke($Exe, $More) {
-    & "$Root\build\test-python\python.exe" "$PSScriptRoot\smoke_test.py" $Exe @More
+    & "$Root\build\test-python\python.exe" "$PSScriptRoot\..\smoke_test.py" $Exe @More
     if ($LASTEXITCODE -ne 0) { throw "The check of $Exe failed." }
 }
 
@@ -35,7 +35,7 @@ Push-Location "$Root\frontend"
 npx.cmd playwright install chromium
 Pop-Location
 $env:SHOTS = $Shots
-Smoke "$App\Loomflow.exe" @("node", "$PSScriptRoot\screenshot.mjs")
+Smoke "$App\Loomflow.exe" @("node", "$PSScriptRoot\..\screenshot.mjs")
 
 Write-Host "== Update while it is running"
 Start-Process "$App\Loomflow.exe" "--background"

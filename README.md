@@ -15,16 +15,21 @@ Loomflow is inspired by Alteryx. Drag in a file, a database table or a cloud buc
 
 ## Get Loomflow
 
-**On Windows 10 or 11**, download [the latest release](https://github.com/cardchase/loomflow/releases/latest). Nothing else has to be installed.
+Download it from [the latest release](https://github.com/cardchase/loomflow/releases/latest). Nothing else has to be installed.
 
-- `Loomflow-…-Setup.exe` installs Loomflow for you, without an administrator, and adds it to the Start menu.
-- `Loomflow-…-Portable.zip` needs no installation. Unpack it and open `Loomflow.exe`.
+| Computer | Download | First start |
+| --- | --- | --- |
+| Windows 10 or 11 | `…-Windows-Setup.exe`, or `…-Windows-Portable.zip` to use it without installing | If Windows says "Windows protected your PC", choose **More info**, then **Run anyway** |
+| Mac with an Apple chip, macOS 14 or newer | `…-Mac-Apple-Silicon.dmg` | Drag Loomflow to Applications and open it. When macOS refuses, go to **System Settings > Privacy & Security** and choose **Open Anyway** |
+| Mac with an Intel chip, macOS 13 or newer | `…-Mac-Intel.dmg` | As above |
+| Ubuntu, Debian and relatives | `…-Linux-amd64.deb` | `sudo apt install ./Loomflow-…-Linux-amd64.deb`, then open Loomflow from the menu |
+| Other 64-bit Linux | `…-Linux-x86_64.AppImage` | `chmod +x` the file, then open it |
 
-Loomflow opens in your browser and stays next to the clock while it runs. Right-click its icon to open your files, read the log or quit. The files are not signed, so Windows may say "Windows protected your PC". Choose **More info**, then **Run anyway**.
+Windows and macOS warn you because the downloads are not signed with a paid certificate.
 
-Your files are in `%LOCALAPPDATA%\Loomflow`. Updating or uninstalling Loomflow leaves them alone.
+Loomflow opens in your browser. While it runs you find it next to the clock on Windows, in the menu bar on a Mac, and in a small window on Linux. From there you can open your files, read the log or quit. On a Linux server, `loomflow --background` runs it without a window.
 
-**On macOS and Linux**, or to work on the code, start it from the source.
+Your files are in `%LOCALAPPDATA%\Loomflow` on Windows, `~/Library/Application Support/Loomflow` on a Mac and `~/.local/share/loomflow` on Linux. Updating or removing Loomflow leaves them alone.
 
 ## Start from the source
 
@@ -95,14 +100,14 @@ On a Mac, use `Cmd` instead of `Ctrl`.
 
 ## Settings
 
-Set these as environment variables, or in a file called `backend/.env`. For the Windows app, put the `.env` file in `%LOCALAPPDATA%\Loomflow`. `PORT` has to be an environment variable there.
+Set these as environment variables, or in a file called `backend/.env`. For the installed app, put the `.env` file in the folder with your files. `PORT` has to be an environment variable there.
 
 | Name | What it does | Usual value |
 | --- | --- | --- |
 | `PORT` | The port to use | `8000` |
 | `HOST` | The address to listen on | `127.0.0.1` |
 | `LOOMFLOW_ALLOWED_HOSTS` | Extra host names people may use to reach it, separated by commas | none |
-| `LOOMFLOW_DATA_DIR` | Where uploads, results, saved workflows and schedules are kept. Not read from the `.env` file of the Windows app | `backend`, or `%LOCALAPPDATA%\Loomflow` |
+| `LOOMFLOW_DATA_DIR` | Where uploads, results, saved workflows and schedules are kept. Has to be an environment variable for the installed app | `backend`, or the folder named above |
 | `GEMINI_API_KEY` | For the AI assistant and the Gemini tools | none |
 
 Reading images with a model on your own graphics card needs extra packages: `pip install -r backend/requirements-local-ai.txt`. Reading Microsoft Access files needs Windows and Microsoft's Access driver.
@@ -125,7 +130,7 @@ LOOMFLOW_TEST_SERVICES=1 pytest tests/test_connectors.py
 cd frontend && npx playwright install chromium && npm run e2e
 ```
 
-The Windows installer is described in [packaging/windows](packaging/windows/README.md).
+The installers are described in [packaging](packaging/README.md).
 
 ## Where it is heading
 

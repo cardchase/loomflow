@@ -1,10 +1,10 @@
 # Loomflow Developer Notes
 
-## December 26, 2026 - Version 1.5.0 for Windows
-- An installer and a portable zip for Windows. They contain everything Loomflow needs, including Python.
-- `Loomflow.exe` starts the engine without a console window, opens the browser and stays next to the clock.
-- The Windows app keeps its files and its `.env` in `%LOCALAPPDATA%\Loomflow`.
-- GitHub tests Loomflow on Windows and builds the installer for every pull request. A tag such as `v1.5.0` publishes a release.
+## December 26, 2026 - Version 1.5.0 for Windows, macOS and Linux
+- An installer and a portable zip for Windows, a Mac app for Apple and Intel chips, and a `.deb` and an AppImage for Linux. They contain everything Loomflow needs, including Python.
+- The app starts the engine without a console window, opens the browser, and can be quit from the clock area, the menu bar or its window.
+- The app keeps your files and its `.env` in your own user folder, so updates leave them alone.
+- GitHub builds and tries every package for each pull request. A tag such as `v1.5.0` publishes a release.
 
 ## December 26, 2026 - Rebuild
 The engine, the server and the interface were rewritten and tested. Workflows saved with earlier versions still open and run.

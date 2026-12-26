@@ -62,6 +62,6 @@ Electron embeds the Chromium browser engine and Node.js.
 
 ## 4. How Loomflow Is Packaged
 
-Loomflow uses approach A on Windows, with one difference: Python is not frozen with PyInstaller. A complete copy of Python is shipped next to the code, because the Python Code tool and the file windows start Python themselves, which a frozen program cannot do.
+Loomflow uses approach A on Windows, macOS and Linux, with one difference: Python is not frozen with PyInstaller. A complete copy of Python is shipped next to the code, because the Python Code tool and the file windows start Python themselves, which a frozen program cannot do.
 
-See [packaging/windows](../packaging/windows/README.md) for the parts and how to build them.
+See [packaging](../packaging/README.md) for the parts and how to build them.
