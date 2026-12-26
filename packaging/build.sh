@@ -28,7 +28,7 @@ esac
 
 fetch() { # address, SHA-256, file
   curl -fsSL --retry 3 -o "$3" "$1"
-  if command -v sha256sum >/dev/null; then echo "$2  $3" | sha256sum -c --quiet; else echo "$2  $3" | shasum -a 256 -c --quiet; fi
+  echo "$2  $3" | shasum -a 256 -c >/dev/null || { echo "$1 does not match its SHA-256." >&2; exit 1; }
 }
 
 step "Loomflow $version for $triple"
