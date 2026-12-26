@@ -1,0 +1,135 @@
+{
+  "name": "Did the new page work?",
+  "description": "Compare two versions of a web page with statistical tests, explained in plain words.",
+  "nodes": [
+    {
+      "id": "node_1",
+      "type": "fileInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Visitors",
+        "parameters": {
+          "filePath": "page_test.csv",
+          "fileType": "auto",
+          "excelSheet": "",
+          "csvDelimiter": "auto",
+          "csvEncoding": "auto",
+          "csvHeader": true,
+          "csvSkipRows": 0,
+          "pdfExtractionMode": "tables",
+          "process_local": true,
+          "includeSourceFile": false,
+          "schemaOverrides": {}
+        }
+      }
+    },
+    {
+      "id": "node_2",
+      "type": "hypothesis_test",
+      "position": {
+        "x": 170,
+        "y": -130
+      },
+      "data": {
+        "label": "Time on page",
+        "parameters": {
+          "test": "two_groups",
+          "value": "SecondsOnPage",
+          "value_2": "",
+          "group": "Page",
+          "group_2": "",
+          "target": 0,
+          "alpha": "0.05"
+        }
+      }
+    },
+    {
+      "id": "node_3",
+      "type": "hypothesis_test",
+      "position": {
+        "x": 170,
+        "y": 0
+      },
+      "data": {
+        "label": "Buying",
+        "parameters": {
+          "test": "categories",
+          "value": "",
+          "value_2": "",
+          "group": "Page",
+          "group_2": "Bought",
+          "target": 0,
+          "alpha": "0.05"
+        }
+      }
+    },
+    {
+      "id": "node_4",
+      "type": "visualization",
+      "position": {
+        "x": 170,
+        "y": 130
+      },
+      "data": {
+        "label": "Spread of time",
+        "parameters": {
+          "chartType": "box",
+          "xAxis": "Page",
+          "yAxis": "SecondsOnPage",
+          "zAxis": "",
+          "aggregation": "sum",
+          "colorBy": "",
+          "barmode": "group",
+          "sortBy": "data",
+          "topN": null,
+          "trendline": false,
+          "title": "Seconds on page"
+        }
+      }
+    },
+    {
+      "id": "node_5",
+      "type": "comment",
+      "position": {
+        "x": 0,
+        "y": -260
+      },
+      "style": {
+        "width": 430,
+        "height": 86
+      },
+      "data": {
+        "label": "Comment",
+        "parameters": {
+          "text": "The first test compares how long people stay. The second compares how many buy."
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-node_1-output-node_2-input",
+      "source": "node_1",
+      "sourceHandle": "output",
+      "target": "node_2",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_1-output-node_3-input",
+      "source": "node_1",
+      "sourceHandle": "output",
+      "target": "node_3",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_1-output-node_4-input",
+      "source": "node_1",
+      "sourceHandle": "output",
+      "target": "node_4",
+      "targetHandle": "input"
+    }
+  ]
+}

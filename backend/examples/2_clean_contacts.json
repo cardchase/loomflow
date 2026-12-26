@@ -1,0 +1,235 @@
+{
+  "name": "Clean a contact list",
+  "description": "Tidy names, remove repeats, check every row against rules, and hide personal details.",
+  "nodes": [
+    {
+      "id": "node_1",
+      "type": "fileInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Messy contacts",
+        "parameters": {
+          "filePath": "contacts_messy.csv",
+          "fileType": "auto",
+          "excelSheet": "",
+          "csvDelimiter": "auto",
+          "csvEncoding": "auto",
+          "csvHeader": true,
+          "csvSkipRows": 0,
+          "pdfExtractionMode": "tables",
+          "process_local": true,
+          "includeSourceFile": false,
+          "schemaOverrides": {}
+        }
+      }
+    },
+    {
+      "id": "node_2",
+      "type": "data_cleansing",
+      "position": {
+        "x": 170,
+        "y": 0
+      },
+      "data": {
+        "label": "Tidy text",
+        "parameters": {
+          "remove_null_rows": false,
+          "remove_null_columns": false,
+          "columns": [
+            "Name",
+            "City"
+          ],
+          "replace_nulls_string": false,
+          "replace_nulls_numeric": false,
+          "trim_whitespace": true,
+          "collapse_whitespace": true,
+          "remove_whitespace": false,
+          "remove_punctuation": false,
+          "remove_numbers": false,
+          "remove_letters": false,
+          "string_case": "Titlecase"
+        }
+      }
+    },
+    {
+      "id": "node_3",
+      "type": "unique",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "data": {
+        "label": "Remove repeats",
+        "parameters": {
+          "columns": [
+            "ID"
+          ],
+          "keep": "first"
+        }
+      }
+    },
+    {
+      "id": "node_4",
+      "type": "validate_data",
+      "position": {
+        "x": 510,
+        "y": 0
+      },
+      "data": {
+        "label": "Check the rows",
+        "parameters": {
+          "rules": [
+            {
+              "column": "Email",
+              "check": "not_empty",
+              "value": ""
+            },
+            {
+              "column": "Email",
+              "check": "email",
+              "value": ""
+            },
+            {
+              "column": "Age",
+              "check": "number",
+              "value": ""
+            },
+            {
+              "column": "Age",
+              "check": "at_least",
+              "value": "16"
+            }
+          ],
+          "stop": false
+        }
+      }
+    },
+    {
+      "id": "node_5",
+      "type": "mask_data",
+      "position": {
+        "x": 680,
+        "y": -130
+      },
+      "data": {
+        "label": "Hide details",
+        "parameters": {
+          "columns": [
+            "Email",
+            "Phone"
+          ],
+          "method": "partial",
+          "secret": ""
+        }
+      }
+    },
+    {
+      "id": "node_6",
+      "type": "browse",
+      "position": {
+        "x": 850,
+        "y": -130
+      },
+      "data": {
+        "label": "Clean list",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "node_7",
+      "type": "browse",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "data": {
+        "label": "To fix",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "node_8",
+      "type": "browse",
+      "position": {
+        "x": 680,
+        "y": 130
+      },
+      "data": {
+        "label": "Rule summary",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "node_9",
+      "type": "comment",
+      "position": {
+        "x": 0,
+        "y": -260
+      },
+      "style": {
+        "width": 430,
+        "height": 86
+      },
+      "data": {
+        "label": "Comment",
+        "parameters": {
+          "text": "Rows that break a rule come out of F with the reason. The clean list is masked, so it can be shared."
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-node_1-output-node_2-input",
+      "source": "node_1",
+      "sourceHandle": "output",
+      "target": "node_2",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_2-output-node_3-input",
+      "source": "node_2",
+      "sourceHandle": "output",
+      "target": "node_3",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_3-unique-node_4-input",
+      "source": "node_3",
+      "sourceHandle": "unique",
+      "target": "node_4",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_4-pass-node_5-input",
+      "source": "node_4",
+      "sourceHandle": "pass",
+      "target": "node_5",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_5-output-node_6-input",
+      "source": "node_5",
+      "sourceHandle": "output",
+      "target": "node_6",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_4-fail-node_7-input",
+      "source": "node_4",
+      "sourceHandle": "fail",
+      "target": "node_7",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_4-summary-node_8-input",
+      "source": "node_4",
+      "sourceHandle": "summary",
+      "target": "node_8",
+      "targetHandle": "input"
+    }
+  ]
+}

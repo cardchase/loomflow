@@ -38,7 +38,7 @@ def test_branches_and_joins():
 
 def test_a_failure_stops_only_what_follows_it():
     out = go([text("1", BASE), node("2", "sort", {"rules": [{"column": "gone"}]}), node("3", "browse"), node("4", "count_records")], [wire("1", "2"), wire("2", "3"), wire("1", "4")], "s-fail")
-    assert out["status"] == "error" and set(out["failed_nodes"]) == {"2", "3"} and out["results"]["4"]["status"] == "success"
+    assert out["status"] == "error" and set(out["failed_nodes"]) == {"2"} and out["results"]["3"]["status"] == "skipped" and out["results"]["4"]["status"] == "success"
     assert "gone" in out["results"]["2"]["error"]
 
 
@@ -63,6 +63,16 @@ def test_cached_tool_is_not_run_again():
     assert second["results"]["3"]["preview"] == first and second["results"]["1"]["status"] == "skipped"
     cache_manager.drop("s-cache")  # As if the app was restarted.
     assert go(nodes, edges, "s-cache")["results"]["3"]["preview"] == first
+
+
+def test_a_cached_result_is_dropped_when_something_before_it_changes():
+    def flow(content, code="df_out = df"):
+        out = go([text("1", content), node("2", "python_code", {"code": code, "isCached": True}), node("3", "browse")], [wire("1", "2"), wire("2", "3")], "s-stale")
+        return out["results"]["3"]["preview"], out["results"]["1"]["status"]
+    assert flow("a\n1") == ([{"a": 1}], "success")
+    assert flow("a\n1") == ([{"a": 1}], "skipped")
+    assert flow("a\n2") == ([{"a": 2}], "success")
+    assert flow("a\n2", "df_out = df * 10") == ([{"a": 20}], "success")
 
 
 def test_switched_off_container():

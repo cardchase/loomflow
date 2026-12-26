@@ -13,6 +13,10 @@ TESTS = [("two_groups", "Is the average different between two groups? (Welch t-t
 SCHEMA = {"Measure": pl.String, "Result": pl.String}
 
 
+def _share(p: float) -> str:
+    return "less than 0.1%" if p < 0.001 else f"{p:.1%}"
+
+
 class HypothesisTestNode(BaseNode):
     MANIFEST = {
         "id": "hypothesis_test", "name": "Hypothesis Test", "category": "investigation", "icon": "FlaskConical",
@@ -139,7 +143,7 @@ class HypothesisTestNode(BaseNode):
         if kind == "normal":
             verdict = f"No: {linked}." if real else f"Yes: {against}."
         head = [("Answer", verdict), ("P-value", f"{p:.4g}" if p >= 1e-4 else "less than 0.0001"),
-                ("What the p-value means", f"If there were really no difference, a result like this would appear {p:.1%} of the time." if kind != "normal"
-                 else f"Bell-shaped data would look this uneven {p:.1%} of the time.")]
+                ("What the p-value means", f"If there were really no difference, a result like this would appear {_share(p)} of the time." if kind != "normal"
+                 else f"Bell-shaped data would look this uneven {_share(p)} of the time.")]
         self.log(verdict)
         return pl.DataFrame(head + rows, schema=SCHEMA, orient="row")

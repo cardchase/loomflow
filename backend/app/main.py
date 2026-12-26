@@ -115,19 +115,18 @@ def log_error(log: ErrorLog):
 
 
 # The built interface, when there is one. While developing, Vite serves it on port 5173 instead.
-if os.path.isfile(os.path.join(FRONTEND_DIST, "index.html")):
-    app.mount("/assets", StaticFiles(directory=os.path.join(FRONTEND_DIST, "assets")), name="assets")
+app.mount("/assets", StaticFiles(directory=os.path.join(FRONTEND_DIST, "assets"), check_dir=False), name="assets")
 
-    @app.get("/{path:path}", include_in_schema=False)
-    def interface(path: str):
-        if path.startswith("api/"):
-            return JSONResponse({"detail": "Not found"}, 404)
-        target = os.path.realpath(os.path.join(FRONTEND_DIST, path))
-        inside = target.startswith(os.path.realpath(FRONTEND_DIST) + os.sep)
-        # The page itself is never cached, so an update shows up at the next visit.
-        return FileResponse(target) if inside and os.path.isfile(target) else FileResponse(
-            os.path.join(FRONTEND_DIST, "index.html"), headers={"Cache-Control": "no-cache"})
-else:
-    @app.get("/")
-    def read_root():
-        return {"message": "Loomflow is running. Open http://localhost:5173 for the interface.", "status": "active"}
+
+@app.get("/{path:path}", include_in_schema=False)
+def interface(path: str):
+    if path.startswith("api/"):
+        return JSONResponse({"detail": "Not found"}, 404)
+    page = os.path.join(FRONTEND_DIST, "index.html")
+    if not os.path.isfile(page):
+        return {"message": "Loomflow is running, but its interface has not been built. Run 'npm run build' in the frontend folder, or open http://localhost:5173 while developing.",
+                "status": "active"}
+    target = os.path.realpath(os.path.join(FRONTEND_DIST, path))
+    inside = target.startswith(os.path.realpath(FRONTEND_DIST) + os.sep)
+    # The page itself is never cached, so an update shows up at the next visit.
+    return FileResponse(target) if inside and os.path.isfile(target) else FileResponse(page, headers={"Cache-Control": "no-cache"})

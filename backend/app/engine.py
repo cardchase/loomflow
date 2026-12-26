@@ -1,4 +1,6 @@
 """Runs a workflow: decides which tools are needed, puts them in order and passes data along the wires."""
+import hashlib
+import json
 import re
 import time
 from typing import Any, Dict, List, Set, Tuple
@@ -14,6 +16,10 @@ NON_TOOLS = {"container", "comment", "commentNode", "containerNode", "group"}
 
 class AlreadyRunningError(RuntimeError):
     pass
+
+
+class UpstreamError(RuntimeError):
+    """A tool before this one failed, so this one has nothing to work with."""
 
 
 def normalize_pipeline(pipeline: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
@@ -67,8 +73,32 @@ def _port_ids(ports: List[Dict[str, Any]]) -> List[str]:
     return [p["id"] for p in ports]
 
 
-def _wire_up(edges, nodes: Dict[str, Dict[str, Any]], cache: PipelineCache):
-    """Returns (links, predecessors). links[target][port] is a list of (source, source port)."""
+def _fingerprints(nodes: Dict[str, Dict[str, Any]], links) -> Dict[str, str]:
+    """
+    A mark for each tool that changes when its settings, or anything before it, change.
+    A cached result is only reused while its mark is still the same.
+    """
+    done: Dict[str, str] = {}
+
+    def mark(node_id: str, path: Tuple[str, ...]) -> str:
+        if node_id in done or node_id in path:
+            return done.get(node_id, "loop")
+        settings = {k: v for k, v in nodes[node_id]["parameters"].items() if k != "isCached"}
+        before = [[port, [[mark(source, path + (node_id,)), out] for source, out in sources]] for port, sources in sorted(links[node_id].items())]
+        text = json.dumps([nodes[node_id]["type"], settings, before], sort_keys=True, default=str)
+        done[node_id] = hashlib.sha256(text.encode()).hexdigest()
+        return done[node_id]
+
+    for node_id in nodes:
+        mark(node_id, ())
+    return done
+
+
+def _wire_up(edges, nodes: Dict[str, Dict[str, Any]]):
+    """
+    Returns (links, predecessors, notes). links[target][port] is a list of (source, source port).
+    """
+    notes: List[str] = []
     links: Dict[str, Dict[str, List[Tuple[str, str]]]] = {n: {} for n in nodes}
     predecessors: Dict[str, Set[str]] = {n: set() for n in nodes}
     for edge in edges:
@@ -82,20 +112,20 @@ def _wire_up(edges, nodes: Dict[str, Dict[str, Any]], cache: PipelineCache):
             if src_port not in ids and src_port == "output" and ids:
                 src_port = ids[0]  # Files saved before tools had named outputs.
             if src_port not in ids:
-                cache.add_global_log(f"Ignored a wire from {_label(nodes[source])}: it has no '{src_port}' output.")
+                notes.append(f"Ignored a wire from {_label(nodes[source])}: it has no '{src_port}' output.")
                 continue
         if tgt_cls:
             ids = _port_ids(tgt_cls.input_ports())
             if tgt_port not in ids and tgt_port == "input" and len(ids) == 1:
                 tgt_port = ids[0]
             if tgt_port not in ids:
-                cache.add_global_log(f"Ignored a wire into {_label(nodes[target])}: it has no '{tgt_port}' input.")
+                notes.append(f"Ignored a wire into {_label(nodes[target])}: it has no '{tgt_port}' input.")
                 continue
         predecessors[target].add(source)
         port_links = links[target].setdefault(tgt_port, [])
         if (source, src_port) not in port_links:
             port_links.append((source, src_port))
-    return links, predecessors
+    return links, predecessors, notes
 
 
 def _needed(nodes, predecessors, cached: Set[str]) -> Set[str]:
@@ -158,31 +188,28 @@ def _run(pipeline_data: Dict[str, Any], session_id: str, cache: PipelineCache) -
     all_nodes, edges = normalize_pipeline(pipeline_data)
     by_id = {n["id"]: n for n in all_nodes}
 
-    # Tools whose previous result is reused: switched off, or cached by the person.
+    nodes = {n["id"]: n for n in all_nodes if n["type"] not in NON_TOOLS and _enabled(n["id"], by_id)}
+    off = [n["id"] for n in all_nodes if n["type"] not in NON_TOOLS and n["id"] not in nodes]
+    links, predecessors, notes = _wire_up(edges, nodes)
+    marks = _fingerprints(nodes, links)
+
+    # Tools whose previous result is reused, because the person cached them.
     cached: Set[str] = set()
-    for node in all_nodes:
-        node_id, wants_cache = node["id"], bool(node["parameters"].get("isCached"))
-        if wants_cache or not _enabled(node_id, by_id):
-            existing = cache.get_node_result_payload(node_id)
-            if existing.get("status") == "success" or (existing.get("status") == "skipped" and cache.get_node_df(node_id) is not None):
-                cached.add(node_id)
-                if wants_cache:
-                    cache.save_node_to_disk(node_id)
-            elif wants_cache and cache.load_node_from_disk(node_id):
-                cached.add(node_id)
-    cache.clear_except(cached)
-
-    nodes: Dict[str, Dict[str, Any]] = {}
-    for node in all_nodes:
-        if node["type"] in NON_TOOLS:
+    for node_id, node in nodes.items():
+        if not node["parameters"].get("isCached"):
             continue
-        if _enabled(node["id"], by_id):
-            nodes[node["id"]] = node
-        else:
-            cache.set_node_skipped(node["id"], "Skipped: its container is switched off.", retain_cache=True)
-    cached &= set(nodes)
+        existing = cache.get_node_result_payload(node_id)
+        if existing.get("status") == "success" and existing.get("fingerprint") == marks[node_id]:
+            cached.add(node_id)
+            cache.save_node_to_disk(node_id)
+        elif cache.load_node_from_disk(node_id, marks[node_id]):
+            cached.add(node_id)
+    cache.clear_except(cached | set(off))
+    for note in notes:
+        cache.add_global_log(note)
+    for node_id in off:
+        cache.set_node_skipped(node_id, "Skipped: its container is switched off.", retain_cache=True)
 
-    links, predecessors = _wire_up(edges, nodes, cache)
     needed = _needed(nodes, predecessors, cached)
     try:
         order = _order(needed, predecessors, cached)
@@ -208,7 +235,7 @@ def _run(pipeline_data: Dict[str, Any], session_id: str, cache: PipelineCache) -
             stopped = True
             cache.set_node_skipped(node_id, "Skipped: the run was stopped.")
             continue
-        if not _run_node(node, name, links[node_id], nodes, cache, session_id, workflow_name):
+        if not _run_node(node, name, links[node_id], nodes, cache, session_id, workflow_name, marks[node_id]):
             failed.append(node_id)
 
     stopped = stopped or cache.is_cancelled()
@@ -228,10 +255,12 @@ def _collect_inputs(links, nodes, node_cls, cache: PipelineCache, logs: List[str
         for src_id, src_port in sources:
             upstream = cache.get_node_result_payload(src_id)
             if upstream.get("status") == "error":
-                raise RuntimeError(f"Not run, because {_label(nodes[src_id])} before it failed.")
+                raise UpstreamError(f"Skipped, because {_label(nodes[src_id])} before it failed.")
             df = cache.get_node_df(src_id, src_port)
+            if df is None and upstream.get("status") == "skipped":
+                raise UpstreamError(f"Skipped, because {_label(nodes[src_id])} before it was skipped.")
             if df is None:
-                raise RuntimeError(f"Not run, because {_label(nodes[src_id])} before it gave no data.")
+                raise RuntimeError(f"{_label(nodes[src_id])} before it gave no data.")
             frames.append(df)
             semantic.update({c: t for c, t in (upstream.get("semantic_metadata") or {}).items() if c in df.columns})
             logs.append(f"Received {df.height:,} rows and {df.width} columns from {_label(nodes[src_id])}.")
@@ -249,7 +278,7 @@ def _collect_inputs(links, nodes, node_cls, cache: PipelineCache, logs: List[str
     return inputs, semantic
 
 
-def _run_node(node, name: str, links, nodes, cache: PipelineCache, session_id: str, workflow_name: str) -> bool:
+def _run_node(node, name: str, links, nodes, cache: PipelineCache, session_id: str, workflow_name: str, fingerprint: str) -> bool:
     node_id, logs = node["id"], []
     started = time.time()
     elapsed = lambda: (time.time() - started) * 1000
@@ -279,10 +308,14 @@ def _run_node(node, name: str, links, nodes, cache: PipelineCache, session_id: s
         else:
             rows = f"{result.height:,}"
         logs += executor.logs + [f"Done in {elapsed():.0f} ms. Rows out: {rows}."]
-        cache.set_node_result(node_id, result, elapsed(), logs, {**semantic, **executor._semantic_metadata})
+        cache.set_node_result(node_id, result, elapsed(), logs, {**semantic, **executor._semantic_metadata}, fingerprint=fingerprint)
         cache.add_global_log(f"{name}: done in {elapsed():.0f} ms, {rows} rows.")
         if node["parameters"].get("isCached"):
             cache.save_node_to_disk(node_id)
+        return True
+    except UpstreamError as exc:
+        cache.set_node_skipped(node_id, str(exc))
+        cache.add_global_log(f"{name}: {exc}")
         return True
     except Exception as exc:
         message = str(exc) or type(exc).__name__

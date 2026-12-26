@@ -65,6 +65,8 @@ def test_run_status_data_and_download(web):
     assert later["statuses"]["2"] == {"status": "success"}
     assert web.get("/api/node/data", params={"session_id": "web", "node_id": "1", "offset": 1}).json() == {"rows": [{"a": 2}], "row_count": 2}
     assert web.get("/api/download/csv", params={"session_id": "web", "nodeId": "1"}).content == b"\xef\xbb\xbfa\n1\n2\n"
+    column = web.get("/api/node/profile", params={"session_id": "web", "node_id": "1"}).json()["columns"][0]
+    assert column["min"] == 1 and column["mean"] == 1.5 and sum(column["bins"]) == 2 and column["nulls"] == 0
     web.delete("/api/session/web")
     assert web.get("/api/download/csv", params={"session_id": "web", "nodeId": "1"}).status_code == 404
 

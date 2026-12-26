@@ -351,6 +351,12 @@ def test_every_chart_type(run, kind):
     assert "plotly" in html.lower() and "Sales" in html
 
 
+@pytest.mark.parametrize("kind", ["bar", "barh", "line", "area"])
+def test_charts_of_rows_that_are_already_totals(run, kind):
+    out = run("visualization", {"chartType": kind, "xAxis": "Region", "yAxis": "Units", "colorBy": "Rep", "aggregation": "none"}, input=SALES)
+    assert "plotly" in out["__loomflow_html_payload__"][0]
+
+
 def test_report_escapes_script_tags(run):
     out = run("reportBuilder", {"markdownColumn": "m", "reportTitle": "Q1"}, input=pl.DataFrame({"m": ["# Hello\n\n**bold**", "<script>alert(1)</script>"]}))
     html = out["__loomflow_html_payload__"][0]

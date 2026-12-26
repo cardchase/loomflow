@@ -1,66 +1,44 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import App from './App.jsx'
-import './index.css'
-import { LayoutProvider } from './contexts/LayoutContext'
-import { SettingsProvider } from './contexts/SettingsContext'
+import '@fontsource-variable/inter'
+import '@fontsource-variable/outfit'
+import '@fontsource-variable/jetbrains-mono'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
+import '@fontsource-variable/roboto'
+import '@fontsource-variable/open-sans'
+import '@fontsource/fira-sans/400.css'
+import '@fontsource/fira-sans/600.css'
+import '@xyflow/react/dist/base.css'
+import './styles/theme.css'
+import './styles/app.css'
+import './styles/canvas.css'
+import './styles/panels.css'
+import App from './App'
+import { reportError } from './lib/api'
 
-const reportError = (msg) => {
-  fetch('http://127.0.0.1:8001/api/log_error', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ error: msg })
-  }).catch(e => console.log('Failed to report error', e));
-};
-
-window.onerror = function(message, source, lineno, colno, error) {
-  reportError('window.onerror: ' + message + ' ' + (error?.stack || ''));
-};
-window.addEventListener('unhandledrejection', function(event) {
-  reportError('unhandledrejection: ' + event.reason?.stack || event.reason);
-});
-
-class GlobalErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
+class Boundary extends React.Component {
+  state = { error: null }
 
   static getDerivedStateFromError(error) {
-    return { hasError: true, error };
+    return { error }
   }
 
-  componentDidCatch(error, errorInfo) {
-    reportError('GlobalErrorBoundary: ' + error.stack + '\n' + errorInfo.componentStack);
+  componentDidCatch(error, info) {
+    reportError(`${error.stack}\n${info.componentStack}`)
   }
 
   render() {
-    if (this.state.hasError) {
-      return (
-        <div style={{ padding: '2rem', color: '#dc2626', fontFamily: 'system-ui' }}>
-          <h2>Something went horribly wrong.</h2>
-          <pre style={{ whiteSpace: 'pre-wrap', background: '#fef2f2', padding: '1rem', borderRadius: '4px' }}>
-            {this.state.error?.toString()}
-          </pre>
-        </div>
-      );
-    }
-    return this.props.children; 
+    if (!this.state.error) return this.props.children
+    return (
+      <div className="crash">
+        <h1>Something went wrong</h1>
+        <p>Your workflows are safe in this browser. Reload the page to carry on.</p>
+        <button type="button" className="button primary" onClick={() => window.location.reload()}>Reload</button>
+        <pre>{String(this.state.error)}</pre>
+      </div>
+    )
   }
 }
 
-// Extract the Sandbox mode query parameter if present
-const urlParams = new URLSearchParams(window.location.search);
-const isSandbox = urlParams.has('sandbox');
-
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <GlobalErrorBoundary>
-      <SettingsProvider>
-        <LayoutProvider>
-          <App isSandbox={isSandbox} />
-        </LayoutProvider>
-      </SettingsProvider>
-    </GlobalErrorBoundary>
-  </React.StrictMode>
-);
+ReactDOM.createRoot(document.getElementById('root')).render(<Boundary><App /></Boundary>)

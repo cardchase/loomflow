@@ -101,7 +101,7 @@ class PipelineCache:
         self.clear_except([])
 
     def set_node_result(self, node_id: str, data: Any, duration_ms: float, logs: List[str],
-                        semantic_metadata: Optional[Dict[str, str]] = None, status: str = "success") -> None:
+                        semantic_metadata: Optional[Dict[str, str]] = None, status: str = "success", fingerprint: str = "") -> None:
         semantic = semantic_metadata or {}
         # Previews are built outside the lock, so status polling never waits for them.
         if isinstance(data, dict):
@@ -111,7 +111,7 @@ class PipelineCache:
             entry = {**primary, "ports": ports, "_ports_df": ports_df}
         else:
             entry = {**_describe(data, semantic), "_df": data}
-        entry.update(status=status, duration_ms=duration_ms, logs=list(logs), error=None, semantic_metadata=semantic)
+        entry.update(status=status, duration_ms=duration_ms, logs=list(logs), error=None, semantic_metadata=semantic, fingerprint=fingerprint)
         with self._lock:
             self._cache[node_id] = entry
             self._node_statuses[node_id] = status
@@ -221,12 +221,14 @@ class PipelineCache:
         except Exception as exc:
             logger.warning("Could not save the cached result of %s: %s", node_id, exc)
 
-    def load_node_from_disk(self, node_id: str) -> bool:
+    def load_node_from_disk(self, node_id: str, fingerprint: str = "") -> bool:
         meta_path, df_path = self._paths(node_id)
         if not meta_path.exists():
             return False
         try:
             entry = json.loads(meta_path.read_text(encoding="utf-8"))
+            if entry.get("fingerprint", "") != fingerprint:
+                return False
             if "ports" in entry:
                 entry["_ports_df"] = {
                     port: pl.read_parquet(self.cache_dir / f"{_safe_id(node_id)}_port_{_safe_id(port)}.parquet", glob=False)

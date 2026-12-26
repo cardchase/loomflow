@@ -71,7 +71,8 @@ class VisualizationNode(BaseNode):
                 raise ConfigurationError(f"'{col}' is {df.schema[col]}, but this chart needs a number there. Convert it with a Select tool, or count rows instead.")
         fig = self._build(kind, df, x, y, z, color)
         self._style(fig, kind, x, y, color)
-        html = fig.to_html(full_html=False, include_plotlyjs="cdn", config={
+        # The chart fills whatever it is shown in: the results panel, a browser tab or a saved page.
+        html = "<style>body{margin:0}</style>" + fig.to_html(full_html=False, include_plotlyjs="cdn", default_height="max(100vh, 220px)", config={
             "responsive": True, "displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"],
             "toImageButtonOptions": {"format": "png", "filename": self.text("title") or "chart", "scale": 2}})
         return pl.DataFrame({HTML_COLUMN: [html]})
@@ -84,7 +85,7 @@ class VisualizationNode(BaseNode):
         if not value or how == "count":
             return df.group_by(keys, maintain_order=True).agg(pl.len().alias("Rows")), "Rows"
         if how == "none":
-            return df.select(dict.fromkeys(keys + [value])), value
+            return df.select(list(dict.fromkeys(keys + [value]))), value
         name = value if value not in keys else f"{value} "
         return df.group_by(keys, maintain_order=True).agg(getattr(pl.col(value), how)().alias(name)), name
 
@@ -200,7 +201,7 @@ class VisualizationNode(BaseNode):
             data, value = self._total(df, keys, y)
             data = self._arrange(data, x, value) if kind in ("bar", "barh") else data.sort(x, nulls_last=True, maintain_order=True)
             if kind in ("line", "area") and self.text("aggregation", "sum") == "none":
-                data = df.select(dict.fromkeys(keys + [y])).sort(x, nulls_last=True, maintain_order=True)
+                data = df.select(list(dict.fromkeys(keys + [y]))).sort(x, nulls_last=True, maintain_order=True)
         else:
             same, data = False, df
             if color:
@@ -260,7 +261,7 @@ class VisualizationNode(BaseNode):
     def _style(self, fig: Any, kind: str, x: str, y: str, color: str) -> None:
         title = self.text("title")
         fig.update_layout(
-            template="plotly_white", margin=dict(l=64, r=28, t=64 if title else 28, b=56), paper_bgcolor="white", plot_bgcolor="white",
+            template="plotly_white", margin=dict(l=64, r=28, t=52 if title else 24, b=48), paper_bgcolor="white", plot_bgcolor="white",
             font=dict(family="Inter, system-ui, sans-serif", size=13, color=MUTED), hoverlabel=dict(bgcolor="white", bordercolor="#d4d8de", font=dict(size=13, color=INK)),
             legend=dict(title=dict(text=color or None), font=dict(color=INK)), barmode="stack" if self.text("barmode") in ("stack", "relative") else "group", bargap=.25)
         if title:

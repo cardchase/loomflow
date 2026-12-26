@@ -11,6 +11,7 @@ from app.cache import cache_manager
 from app.engine import AlreadyRunningError, execute_pipeline
 from app.utils.dtypes import flatten_nested
 from app.utils.json_safe import rows_json_safe
+from app.utils.profile import profile_columns
 
 router = APIRouter(prefix="/api", tags=["Runs"])
 
@@ -62,6 +63,13 @@ def get_node_data(session_id: str, node_id: str, port: Optional[str] = None, lim
     if df is None:
         return {"rows": [], "row_count": 0}
     return {"rows": rows_json_safe(df.slice(max(0, offset), max(0, limit))), "row_count": df.height}
+
+
+@router.get("/node/profile")
+def get_node_profile(session_id: str, node_id: str, port: Optional[str] = None):
+    """A short description of each column: how full it is and how its values are spread."""
+    df = cache_manager.get_cache(session_id).get_node_df(node_id, port or "output")
+    return {"columns": [], "row_count": 0} if df is None else {"columns": profile_columns(df), "row_count": df.height}
 
 
 @router.get("/download/csv")

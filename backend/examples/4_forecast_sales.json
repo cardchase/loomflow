@@ -1,0 +1,126 @@
+{
+  "name": "Forecast monthly sales",
+  "description": "Continue five years of monthly sales for another year, with a likely range.",
+  "nodes": [
+    {
+      "id": "node_1",
+      "type": "fileInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Monthly sales",
+        "parameters": {
+          "filePath": "monthly_sales.csv",
+          "fileType": "auto",
+          "excelSheet": "",
+          "csvDelimiter": "auto",
+          "csvEncoding": "auto",
+          "csvHeader": true,
+          "csvSkipRows": 0,
+          "pdfExtractionMode": "tables",
+          "process_local": true,
+          "includeSourceFile": false,
+          "schemaOverrides": {}
+        }
+      }
+    },
+    {
+      "id": "node_2",
+      "type": "forecast",
+      "position": {
+        "x": 170,
+        "y": 0
+      },
+      "data": {
+        "label": "Next 12 months",
+        "parameters": {
+          "date": "Month",
+          "value": "Sales",
+          "unit": "month",
+          "combine": "sum",
+          "gaps": "interpolate",
+          "periods": 12
+        }
+      }
+    },
+    {
+      "id": "node_3",
+      "type": "visualization",
+      "position": {
+        "x": 340,
+        "y": -78.0
+      },
+      "data": {
+        "label": "Forecast chart",
+        "parameters": {
+          "chartType": "line",
+          "xAxis": "Month",
+          "yAxis": "Value",
+          "zAxis": "",
+          "aggregation": "none",
+          "colorBy": "Type",
+          "barmode": "group",
+          "sortBy": "data",
+          "topN": null,
+          "trendline": false,
+          "title": "Monthly sales and forecast"
+        }
+      }
+    },
+    {
+      "id": "node_4",
+      "type": "browse",
+      "position": {
+        "x": 340,
+        "y": 78.0
+      },
+      "data": {
+        "label": "Accuracy",
+        "parameters": {}
+      }
+    },
+    {
+      "id": "node_5",
+      "type": "comment",
+      "position": {
+        "x": 0,
+        "y": -208.0
+      },
+      "style": {
+        "width": 430,
+        "height": 86
+      },
+      "data": {
+        "label": "Comment",
+        "parameters": {
+          "text": "The A output (accuracy) shows how far off the forecast was on months it had not seen."
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-node_1-output-node_2-input",
+      "source": "node_1",
+      "sourceHandle": "output",
+      "target": "node_2",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_2-output-node_3-input",
+      "source": "node_2",
+      "sourceHandle": "output",
+      "target": "node_3",
+      "targetHandle": "input"
+    },
+    {
+      "id": "e-node_2-metrics-node_4-input",
+      "source": "node_2",
+      "sourceHandle": "metrics",
+      "target": "node_4",
+      "targetHandle": "input"
+    }
+  ]
+}
