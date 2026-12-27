@@ -824,11 +824,20 @@ class LatestSoccerSyncer:
                     pass
         self.synced_rows_map.clear()
 
+        uniq_urls = combined["URL"].n_unique() if "URL" in combined.columns else after_n
         self.log("=" * 80)
         self.log("✅ ATOMIC LATEST-MATCHES MERGE COMPLETE")
         self.log(f"   Master Rows:    {before_n:,} -> {after_n:,} (Net added: +{after_n - before_n:,})")
-        self.log(f"   Corrupt Rows:   {before_bad:,} -> {after_bad:,} (delta: {after_bad - before_bad:+d})")
+        self.log(f"   Duplicate URLs: {after_n - uniq_urls:,} | Corrupt Rows: {before_bad:,} -> {after_bad:,} (delta: {after_bad - before_bad:+d})")
         self.log("=" * 80)
+
+        # Auto-Audit Hook: immediately settle newly completed predictions & refresh the 4-tab Scorecard + Deep Telemetry
+        try:
+            from sports.soccer.scripts.settle_predictions_ledger import main as settle_ledger_main
+            self.log("🧠 [Auto-Audit] Triggering post-match prediction settlement & live scorecard refresh...")
+            settle_ledger_main()
+        except Exception as exc:
+            self.log(f"⚠️ [Auto-Audit] Skipped post-merge settlement hook: {exc}")
 
 
 def prompt_int(prompt_text: str, default_val: int, lo: int, hi: int) -> int:
