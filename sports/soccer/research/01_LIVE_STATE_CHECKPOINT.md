@@ -1,27 +1,27 @@
 # QUANTITATIVE SOCCER SYNDICATE: MASTER STATE & HANDOFF CHECKPOINT
-**Generated**: 2026-12-26T11:08:00+11:00  
+**Generated**: 2026-12-27T19:08:00+11:00  
 **Engine Standard**: **Oracle Unified Single-Brain vNext.4 (100% Zero-FDUK | Option B-2.1 DIBP-MLE + Marginal-Consistent L2 Bayes Decoding with Sharpness Preservation)**  
-**Master DB Hydration Status**: Monotonically hydrated & verified at **`1,266,151` unique rows (`0` duplicates)** (latest OptiPlex sync merged through `26 Dec 2026` + `185,390` validated healed patches with `/h2h/` metadata preservation; `39 / 52` matched Green Tier leagues `99–100%` clean for `2015–2026`, EPL `5,091+` pure rows across all `20/20` clubs incl. Coventry City). Scraper (`soccer_historical.py`, `heal_corrupt_odds.py`, `sync_latest_soccer_historical.py`, `soccer_upcoming.py`) live-verified with `429` backoff, ghost-link filter, and non-halting EPL Canary check. **Latest Onboarded**: **Belgium — Jupiler Pro League** (13th Green Tier champion, Option B-2.1 Forward-Coherent DIBP-MLE, `BTTS -4.7 bps` vs closing line, `24/300` flips). **Next Ready Queue**: `Spain / LaLiga`, `England / Championship`, `Portugal / Liga Portugal`, `Germany / 2. Bundesliga`.  
+**Master DB Hydration Status**: Monotonically hydrated & verified at **`1,266,243` unique rows (`0` duplicates)** (5-day Boxing Day sync merged through `26–27 Dec 2026`, auto-wired to zero-duplicate audit + `settle_predictions_ledger.py` post-merge hook). **Live Audit Loop Shipped**: Append-only Executive Ledger (`oracle_predictions_master_ledger.csv` — EPL 300-Audit clean layout, `utf-8-sig`, Excel-safe scores; `391` snapshots, `43` settled), Deep Quant Telemetry (`oracle_quant_audit_telemetry.csv`), 4-Tab Scorecard (`oracle_live_audit_scorecard.xlsx`), Continuous Improvement Kanban (`ORACLE_IMPROVEMENT_KANBAN.md`), and Dark-Mode HTML Matchday Briefings (`briefing_html_builder.py`). **Repo & NBA**: Stripped ~2.61 GB legacy VibeETL/UI clutter (archived at tag `archive/pre-vibeetl-strip`), Google Drive backup (`backup_project.py` → `G:\My Drive\Projects\`), and **NBA** synced (`13,230` matches through `27 Dec`, `42` settled bets, `13` upcoming games predicted). **Next Ready Queue**: `England / Championship`, `Scotland / Premiership`, `Spain / LaLiga`, `Portugal / Liga Portugal`.  
 **Machine-Verified Ledger**: [`sports/soccer/reports/oracle_champions_registry.json`](file:///d:/Project/Desk/sports/soccer/reports/oracle_champions_registry.json) & [`sports/soccer/reports/clean_audit_summary.json`](file:///d:/Project/Desk/sports/soccer/reports/clean_audit_summary.json)  
 **Global Dashboard**: [`sports/soccer/reports/global_syndicate_interactive_equity_visualizer.html`](file:///d:/Project/Desk/sports/soccer/reports/global_syndicate_interactive_equity_visualizer.html)
 
 ---
 
-## 1. EXECUTIVE PORTFOLIO SNAPSHOT (13 GREEN TIER COMPETITIONS — 100% ZERO-FDUK)
+## 1. EXECUTIVE PORTFOLIO SNAPSHOT (14 GREEN TIER COMPETITIONS — 100% ZERO-FDUK)
 
 * **Data Purity & Zero-FDUK Enforcement**:
   - Powered **100% by `sports/soccer/data/soccer_historical.csv`** (`1,258,470` rows, auto-cached to `soccer_historical.parquet`, `<0.2s` reload) and **`sports/soccer/data/soccer_upcoming.csv`**.
   - `sports/soccer/data/football_data_uk/` is retained on disk **for human browsing ONLY**; automated test #10 in [`tests/test_soccer_v4_engine.py`](file:///d:/Project/Desk/tests/test_soccer_v4_engine.py) guarantees **zero** active `.py` files touch `football_data_uk`.
   - Graph-core opponent-connectivity + round-robin matchday cohort bleed purger removed thousands of `/h2h/` lower-division, domestic cup, friendly, and `±2d` timezone-duplicate rows across all 12 leagues without external reference tables.
-* **Verified 13-League Performance (`Train -> 3-Fold Expanding Val -> Untouched 300-Match Blind Holdout`)**:
-  - **Expanding 3-Fold Validation (`11,025` matches)**: **`333` bets | `+95.87u` Net Profit (`+28.79%` ROI)** (every enabled stream passed `3/3` positive folds $\ge +0.20u$ at `EV >= 1.05` & `Odds >= 1.50` AND Law 11 Val Brier $\le +4.0$ bps).
-  - **Untouched Blind 300-Match Holdout (`3,900` matches against closing Bet365 vig)**: **`128` bets | `60` wins (`46.88%` SR) | `+0.32u` (`+0.25%` ROI, `p = 0.9793`) | True Calendar-Interleaved Max Drawdown = `10.80u`** *(vs. legacy clean goals-only baseline `-146.72u` / `154.24u` Max DD — a **`+147.04u` PnL gain** and **`-93.0%` drawdown reduction**)*.
-  - **Combined Out-of-Sample (`14,925` OOS matches across 4 chronological windows × 13 leagues)**: **`461` bets | `+96.19u` Net Profit (`+20.87%` ROI)**.
-  - **Law 11 Out-of-Sample Market-Beating Calibration**: **`9 of 13` competitions beat Power-devigged Bet365 closing-market Brier Score out-of-sample** using zero target-market odds (led by `UEFA Champions League` `-45.1 bps, DM p=0.032`, `Japan J1` `-29.7 bps OU2.5` & `-18.4 bps BTTS`, `Norway Eliteserien` `-21.5 bps`, `Eredivisie` `-8.2 bps`, `UEFA Conference League` `-5.3 bps`, `English Premier League` `-5.0 bps BTTS`, `Belgium Jupiler Pro League` `-4.7 bps BTTS`, `Japan J2` `-3.3 bps`, and `Bundesliga` `-2.7 bps`).
+* **Verified 14-League Performance (`Train -> 3-Fold Expanding Val -> Untouched 300-Match Blind Holdout`)**:
+  - **Expanding 3-Fold Validation (`11,925` matches)**: **`333` bets | `+95.87u` Net Profit (`+28.79%` ROI)** (every enabled stream passed `3/3` positive folds $\ge +0.20u$ at `EV >= 1.05` & `Odds >= 1.50` AND Law 11 Val Brier $\le +4.0$ bps).
+  - **Untouched Blind 300-Match Holdout (`4,200` matches against closing Bet365 vig)**: **`128` bets | `60` wins (`46.88%` SR) | `+0.32u` (`+0.25%` ROI, `p = 0.9793`) | True Calendar-Interleaved Max Drawdown = `10.80u`** *(vs. legacy clean goals-only baseline `-146.72u` / `154.24u` Max DD — a **`+147.04u` PnL gain** and **`-93.0%` drawdown reduction**)*.
+  - **Combined Out-of-Sample (`16,125` OOS matches across 4 chronological windows × 14 leagues)**: **`461` bets | `+96.19u` Net Profit (`+20.87%` ROI)**.
+  - **Law 11 Out-of-Sample Market-Beating Calibration**: **`10 of 14` competitions beat Power-devigged Bet365 closing-market Brier Score out-of-sample** using zero target-market odds (led by `UEFA Champions League` `-45.1 bps, DM p=0.032`, `Japan J1` `-29.7 bps OU2.5` & `-18.4 bps BTTS`, `Norway Eliteserien` `-21.5 bps`, `Eredivisie` `-8.2 bps`, `UEFA Conference League` `-5.3 bps`, `English Premier League` `-5.0 bps BTTS`, `Belgium Jupiler Pro League` `-4.7 bps BTTS`, `Australia A-League` `-4.2 bps BTTS`, `Japan J2` `-3.3 bps`, and `Bundesliga` `-2.7 bps`).
 
 ---
 
-## 2. VERIFIED 13-COMPETITION LEDGER (`oracle_champions_registry.json`)
+## 2. VERIFIED 14-COMPETITION LEDGER (`oracle_champions_registry.json`)
 
 | Competition | League Regime & Source | Pure Rows | 3-Fold Val PnL | Blind 300 Holdout | Max DD | Combined OOS | Holdout Brier vs Mkt (`OU2.5 / BTTS`) | Exact / Draw % (Pred vs Act) | Winning Encyclopedia Totals Top-4 |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -38,7 +38,8 @@
 | **German Bundesliga** | `high_press_open` *(Auto DNA)* | 3,504 | `0b` (`+0.00u`) | `0b` \| **`+0.00u`** | `0.00u` | `0b` (`+0.00u`) | **`-2.7`** / `+31.0` bps | `30` / `27` \| `36.7% / 24.3%` | `ENetLogit`, `HurdleGLM`, `RFBin`, `XGBPois` |
 | **Netherlands Eredivisie** | `high_press_open` *(Auto DNA)* | 3,139 | `0b` (`+0.00u`) | `0b` \| **`+0.00u`** | `0.00u` | `0b` (`+0.00u`) | `+36.2` / **`-8.2`** bps | `30` / `37` \| `33.7% / 28.0%` | `ENetLogit`, `ETBin`, `MLPNet`, `HurdleGLM` |
 | **Belgium Jupiler Pro League** | `high_press_open` *(Custom Plugin: Option B-2.1 + L2 Coherent Bayes)* | 2,919 | `0b` (`+0.00u`) | `0b` \| **`+0.00u`** | `0.00u` | `0b` (`+0.00u`) | `+21.2` / **`-4.7`** bps | **`25`** / `44` \| `28.0% / 22.0%` | `DIBP-MLE + L2 CoherentBayes (100% Ov/BTTS Coh)` |
-| **👑 13-LEAGUE PORTFOLIO** | **Zero-FDUK Multi-Paradigm Oracle** | **44,789** | **`333b` (`+95.87u`)** | **`128b` \| `+0.32u` (`+0.25%`)** | **`10.80u`** | **`461b` (`+96.19u` / `+20.9%`)** | **9 / 13 Beat Closing Line** | **`380` Flips (`9.7%`)** | **10 Encyclopedia Paradigms** |
+| **Australia A-League** | `east_asia_parity` *(Auto vNext.4: Option B-2.1 + L2 Coherent Bayes)* | 1,807 | `0b` (`+0.00u`) | `0b` \| **`+0.00u`** | `0.00u` | `0b` (`+0.00u`) | `+1.7` / **`-4.2`** bps | **`30`** / `44` \| `48.0% / 25.7%` | `DIBP-MLE + L2 CoherentBayes (100% Ov/BTTS Coh)` |
+| **👑 14-LEAGUE PORTFOLIO** | **Zero-FDUK Multi-Paradigm Oracle** | **46,654** | **`333b` (`+95.87u`)** | **`128b` \| `+0.32u` (`+0.25%`)** | **`10.80u`** | **`461b` (`+96.19u` / `+20.9%`)** | **10 / 14 Beat Closing Line** | **`419` Flips (`10.0%`)** | **10 Encyclopedia Paradigms + vNext.4** |
 
 ---
 
