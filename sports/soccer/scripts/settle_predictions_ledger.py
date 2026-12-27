@@ -1,25 +1,22 @@
 """
 sports/soccer/scripts/settle_predictions_ledger.py
 ========================================================================================
-Automated Post-Match Settlement Engine & Visual Live Audit Scorecard
+Automated Post-Match Settlement Engine, Executive Scorecard & Deep Quant Telemetry
 ========================================================================================
-Joins every `PENDING` snapshot in `sports/soccer/data/oracle_predictions_master_ledger.csv`
+Joins every `PENDING` row in `sports/soccer/data/oracle_predictions_master_ledger.csv`
 against completed matches in `sports/soccer/data/soccer_historical.csv` by:
   1. Exact `Match_URL` (primary, collision-proof),
-  2. `(Date ±1d, Canonical HomeTeam, Canonical AwayTeam)` fallback.
+  2. `(Date ±1d, Canonical Home Team, Canonical Away Team)` fallback.
 
-Grades every settled row on:
-  - Scoreline Reality: `Actual_Score`, `Exact_Hit`, `Dir_Hit`, `Opposite_Flip`, `Goal_MAE`
-  - Probability Accuracy: `O25_Hit`, `BTTS_Hit`, live `Brier_O25_Mod` vs `Brier_O25_Mkt`,
-    `Brier_BTTS_Mod` vs `Brier_BTTS_Mkt` (Power-devigged closing market)
-  - Real Ticket P&L: flat 1.0u `WON` / `LOST` on every active `+5%` EV pick
-
-Outputs:
-  - Atomically updated `sports/soccer/data/oracle_predictions_master_ledger.csv`
-  - 3-Tab Visual Audit Workbook `sports/soccer/reports/oracle_live_audit_scorecard.xlsx`:
-      Tab 1: `Settled Predictions Log`
+Keeps `oracle_predictions_master_ledger.csv` in the clean, clutter-free EPL 300-Audit
+layout for the Director, while saving full Law 11 deep quant metrics (Brier Score,
+Log-Loss, Closing-Market Odds, Brier Edge bps, Goal MAE) into:
+  - `sports/soccer/data/oracle_quant_audit_telemetry.csv` (machine-readable deep telemetry)
+  - `sports/soccer/reports/oracle_live_audit_scorecard.xlsx` (4 tabs):
+      Tab 1: `Settled Predictions Log` (Clean EPL 300-Audit mirror)
       Tab 2: `League & Engine Leaderboard`
       Tab 3: `Miss Autopsy`
+      Tab 4: `Quant Telemetry (Brier & CLV)`
 ========================================================================================
 """
 
@@ -28,11 +25,9 @@ from __future__ import annotations
 import math
 import re
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 
-import numpy as np
 import openpyxl
 import pandas as pd
 import polars as pl
@@ -48,10 +43,13 @@ from sports.soccer.engine.prediction_ledger import (
     LEDGER_COLUMNS,
     MASTER_LEDGER_PATH,
     _atomic_write_csv,
+    _clean_engine_tier,
+    _excel_safe_score,
     _normalize_url,
 )
 
 SCORECARD_XLSX = ROOT / "sports/soccer/reports/oracle_live_audit_scorecard.xlsx"
+TELEMETRY_CSV = ROOT / "sports/soccer/data/oracle_quant_audit_telemetry.csv"
 
 
 def _f(v: object) -> float:
@@ -69,21 +67,21 @@ def _devig_2way(o1: float, o2: float) -> float:
     return p1 / (p1 + p2)
 
 
-def _parse_active_ticket(tot_str: str, btts_str: str) -> Tuple[str, str, float]:
-    """Extracts an active ticket if `Totals_Bet` or `BTTS_Bet` is neither PASS nor FORECAST ONLY."""
-    for mkt, s in [("Totals", tot_str), ("BTTS", btts_str)]:
-        st = str(s or "").strip()
-        if not st or st.upper().startswith("PASS") or st.upper().startswith("FORECAST"):
-            continue
-        m = re.search(r"^(Over 2\.5|Under 2\.5|BTTS Yes|BTTS No)\s*@\s*([0-9]+(?:\.[0-9]+)?)", st)
-        if m:
-            return mkt, m.group(1), float(m.group(2))
-    return "", "", float("nan")
+def _logloss(p: float, y: int) -> float:
+    if not math.isfinite(p):
+        return float("nan")
+    pc = min(max(p, 1e-6), 1.0 - 1e-6)
+    return -(y * math.log(pc) + (1 - y) * math.log(1.0 - pc))
 
 
-def _grade_ticket(pick: str, odds: float, ah: int, aa: int) -> Tuple[str, float]:
-    if not pick or not math.isfinite(odds):
-        return "", float("nan")
+def _grade_bet_str(bet_str: str, ah: int, aa: int) -> Tuple[str, str]:
+    st = str(bet_str or "").strip()
+    if not st or st.upper().startswith("PASS") or st.upper().startswith("FORECAST"):
+        return "PASS", ""
+    m = re.search(r"^(Over 2\.5|Under 2\.5|BTTS Yes|BTTS No)\s*@\s*([0-9]+(?:\.[0-9]+)?)", st)
+    if not m:
+        return "PASS", ""
+    pick, odds = m.group(1), float(m.group(2))
     tot = ah + aa
     btts = (ah >= 1) and (aa >= 1)
     won = (
@@ -92,17 +90,15 @@ def _grade_ticket(pick: str, odds: float, ah: int, aa: int) -> Tuple[str, float]
         or (pick == "BTTS Yes" and btts)
         or (pick == "BTTS No" and not btts)
     )
-    return ("WON", round(odds - 1.0, 3)) if won else ("LOST", -1.0)
+    return ("WON", f"{odds - 1.0:+.2f}") if won else ("LOST", "-1.00")
 
 
-def _load_historical_lookup(min_match_date: str) -> Tuple[Dict[str, Dict], Dict[Tuple[str, str, str], Dict]]:
-    """Loads recent completed matches from `soccer_historical.csv` via Polars (<0.5s)."""
+def _load_historical_lookup() -> Tuple[Dict[str, Dict], Dict[Tuple[str, str, str], Dict]]:
     cols = [
         "Date", "HomeTeam", "AwayTeam", "FT_HomeScore", "FT_AwayScore",
         "OU25_Over", "OU25_Under", "BTTS_Yes", "BTTS_No", "URL",
     ]
     df = pl.read_csv(MASTER_CSV_PATH, infer_schema_length=0, columns=cols)
-    # Filter to 2026+ or recent window to keep lookup instant
     df = df.filter(pl.col("Date").str.contains("2026|2027") & pl.col("FT_HomeScore").is_not_null())
     by_url: Dict[str, Dict] = {}
     by_key: Dict[Tuple[str, str, str], Dict] = {}
@@ -121,17 +117,33 @@ def _load_historical_lookup(min_match_date: str) -> Tuple[Dict[str, Dict], Dict[
         u = _normalize_url(r["URL"])
         if u:
             by_url[u] = rec
-        dt_parsed = pd.to_datetime(r["Date"], format="mixed", errors="coerce")
-        if pd.notna(dt_parsed):
-            h_can = canonicalize_team_name(str(r["HomeTeam"] or ""))
-            a_can = canonicalize_team_name(str(r["AwayTeam"] or ""))
+        dt_p = pd.to_datetime(r["Date"], format="mixed", errors="coerce")
+        if pd.notna(dt_p):
+            hc = canonicalize_team_name(str(r["HomeTeam"] or ""))
+            ac = canonicalize_team_name(str(r["AwayTeam"] or ""))
             for offset in (0, -1, 1):
-                d_str = (dt_parsed + pd.Timedelta(days=offset)).strftime("%Y-%m-%d")
-                by_key.setdefault((d_str, h_can, a_can), rec)
+                d_str = (dt_p + pd.Timedelta(days=offset)).strftime("%Y-%m-%d")
+                by_key.setdefault((d_str, hc, ac), rec)
     return by_url, by_key
 
 
-def _build_scorecard_workbook(df: pd.DataFrame, out_xlsx: Path) -> None:
+def _parse_pair(s: str) -> Tuple[int, int] | None:
+    clean = str(s or "").replace(" ", "").strip()
+    if "-" not in clean:
+        return None
+    parts = clean.split("-", 1)
+    if parts[0].isdigit() and parts[1].isdigit():
+        return int(parts[0]), int(parts[1])
+    return None
+
+
+def _build_scorecard_and_telemetry(
+    df: pd.DataFrame,
+    by_url: Dict[str, Dict],
+    by_key: Dict[Tuple[str, str, str], Dict],
+    out_xlsx: Path,
+    out_tel_csv: Path,
+) -> None:
     wb = openpyxl.Workbook()
     navy = PatternFill("solid", fgColor="1B365D")
     slate = PatternFill("solid", fgColor="2B4C7E")
@@ -151,39 +163,27 @@ def _build_scorecard_workbook(df: pd.DataFrame, out_xlsx: Path) -> None:
     settled = df[df["Status"] == "SETTLED"].copy()
     pending_cnt = int((df["Status"] != "SETTLED").sum())
 
-    # --- TAB 1: Settled Predictions Log ---
+    # --- TAB 1: Settled Predictions Log (Clean EPL 300-Audit Mirror) ---
     ws1 = wb.active
     ws1.title = "Settled Predictions Log"
-    ws1["A1"] = "ORACLE LIVE PREDICTION AUDIT — SETTLED MATCHES LOG"
+    ws1["A1"] = "ORACLE LIVE PREDICTION LEDGER — WHAT WE THOUGHT VS. WHAT IT TURNED OUT TO BE"
     ws1["A1"].font = f_title
-    ws1["A2"] = f"Total Ledger Snapshots: {len(df):,} | Settled: {len(settled):,} | Pending: {pending_cnt:,}"
+    ws1["A2"] = f"Total Snapshots: {len(df):,} | Settled: {len(settled):,} | Pending: {pending_cnt:,}"
     ws1["A2"].font = Font(name="Segoe UI", size=10, italic=True, color="475569")
 
     t1_cols = [
-        ("Snapshot_Date", "Snapshot Date", 13),
-        ("Engine_Tier", "Engine Tier", 22),
-        ("Country", "Country", 14),
-        ("Competition", "Competition", 22),
-        ("Match_Date", "Match Date", 13),
-        ("HomeTeam", "Home Team", 20),
-        ("AwayTeam", "Away Team", 20),
-        ("Most_Likely_Score", "Pred Score", 11),
-        ("Actual_Score", "Actual Score", 12),
-        ("Exact_Hit", "Exact", 8),
-        ("Dir_Hit", "Dir", 8),
-        ("Opposite_Flip", "Flip", 8),
-        ("Goal_MAE", "Goal MAE", 10),
-        ("Prob_Over25", "P(O2.5)", 10),
-        ("O25_Hit", "O2.5 Hit", 9),
-        ("Prob_BTTS", "P(BTTS)", 10),
-        ("BTTS_Hit", "BTTS Hit", 9),
-        ("Ticket_Pick", "Active Ticket", 15),
-        ("Ticket_Odds", "Odds", 8),
-        ("Ticket_Result", "Result", 10),
-        ("Ticket_PnL", "PnL (u)", 10),
+        ("Snapshot Date", 13), ("Engine Tier", 22), ("Country", 14), ("Competition", 22),
+        ("Date", 13), ("Home Team", 20), ("Away Team", 20),
+        ("Exp Goals H (λH)", 13), ("Exp Goals A (λA)", 13), ("Attack Threat Balance Bar", 25),
+        ("Shock Alert", 22), ("Most Likely Score", 15), ("Actual Score", 13),
+        ("Over 2.5 Prob %", 14), ("Under 2.5 Prob %", 14),
+        ("BTTS Yes Prob %", 14), ("BTTS No Prob %", 14),
+        ("P(DC 1X)", 10), ("P(DC X2)", 10),
+        ("Totals Bet (O/U 2.5)", 26), ("BTTS Bet (Yes/No)", 24),
+        ("Totals Result", 12), ("BTTS Result", 12), ("Totals PnL", 11), ("BTTS PnL", 11),
     ]
-    for ci, (_, lbl, w) in enumerate(t1_cols, 1):
-        c = ws1.cell(4, ci, lbl)
+    for ci, (col, w) in enumerate(t1_cols, 1):
+        c = ws1.cell(4, ci, col)
         c.fill = navy
         c.font = f_hdr
         c.alignment = center
@@ -192,22 +192,121 @@ def _build_scorecard_workbook(df: pd.DataFrame, out_xlsx: Path) -> None:
     ws1.row_dimensions[4].height = 24
     ws1.freeze_panes = "A5"
 
+    lb_rows: List[Dict] = []
+    miss_rows: List[Tuple] = []
+    tel_rows: List[Dict] = []
+
     for ri, (_, r) in enumerate(settled.iterrows(), 5):
-        for ci, (col, _, _) in enumerate(t1_cols, 1):
+        p_pair = _parse_pair(r.get("Most Likely Score", ""))
+        a_pair = _parse_pair(r.get("Actual Score", ""))
+        exact = int(p_pair == a_pair) if (p_pair and a_pair) else 0
+        p_dir = (1 if p_pair[0] > p_pair[1] else (-1 if p_pair[1] > p_pair[0] else 0)) if p_pair else 0
+        a_dir = (1 if a_pair[0] > a_pair[1] else (-1 if a_pair[1] > a_pair[0] else 0)) if a_pair else 0
+        dir_hit = int(p_dir == a_dir)
+        flip = int(p_dir != 0 and a_dir != 0 and p_dir != a_dir)
+        mae = (abs(p_pair[0] - a_pair[0]) + abs(p_pair[1] - a_pair[1])) if (p_pair and a_pair) else 0
+
+        y_ov = int((a_pair[0] + a_pair[1]) >= 3) if a_pair else 0
+        y_bt = int(a_pair[0] >= 1 and a_pair[1] >= 1) if a_pair else 0
+        p_ov = _f(r.get("Over 2.5 Prob %")) / 100.0
+        p_bt = _f(r.get("BTTS Yes Prob %")) / 100.0
+        ov_hit = int((p_ov >= 0.50) == (y_ov == 1)) if math.isfinite(p_ov) else 0
+        bt_hit = int((p_bt >= 0.50) == (y_bt == 1)) if math.isfinite(p_bt) else 0
+
+        # Look up closing odds from master historical DB for deep Law 11 telemetry
+        u = _normalize_url(r.get("Match_URL", ""))
+        hrec = by_url.get(u) if u else None
+        if hrec is None:
+            dt_p = pd.to_datetime(r.get("Date", ""), format="mixed", errors="coerce")
+            if pd.notna(dt_p):
+                hrec = by_key.get((
+                    dt_p.strftime("%Y-%m-%d"),
+                    canonicalize_team_name(r.get("Home Team", "")),
+                    canonicalize_team_name(r.get("Away Team", "")),
+                ))
+
+        p_mkt_ov = _devig_2way(hrec["ou25_o"], hrec["ou25_u"]) if hrec else float("nan")
+        p_mkt_bt = _devig_2way(hrec["btts_y"], hrec["btts_n"]) if hrec else float("nan")
+        br_ov_mod = (p_ov - y_ov) ** 2 if math.isfinite(p_ov) else float("nan")
+        br_ov_mkt = (p_mkt_ov - y_ov) ** 2 if math.isfinite(p_mkt_ov) else float("nan")
+        br_bt_mod = (p_bt - y_bt) ** 2 if math.isfinite(p_bt) else float("nan")
+        br_bt_mkt = (p_mkt_bt - y_bt) ** 2 if math.isfinite(p_mkt_bt) else float("nan")
+        ll_ov_mod = _logloss(p_ov, y_ov)
+        ll_ov_mkt = _logloss(p_mkt_ov, y_ov)
+        ll_bt_mod = _logloss(p_bt, y_bt)
+        ll_bt_mkt = _logloss(p_mkt_bt, y_bt)
+        ov_bps = (br_ov_mod - br_ov_mkt) * 10000.0 if (math.isfinite(br_ov_mod) and math.isfinite(br_ov_mkt)) else float("nan")
+        bt_bps = (br_bt_mod - br_bt_mkt) * 10000.0 if (math.isfinite(br_bt_mod) and math.isfinite(br_bt_mkt)) else float("nan")
+
+        pnl_sum = (_f(r.get("Totals PnL")) if math.isfinite(_f(r.get("Totals PnL"))) else 0.0) + (
+            _f(r.get("BTTS PnL")) if math.isfinite(_f(r.get("BTTS PnL"))) else 0.0
+        )
+
+        lb_rows.append({
+            "Engine Tier": r["Engine Tier"], "Competition": r["Competition"],
+            "Exact": exact, "Dir": dir_hit, "Flip": flip, "MAE": mae,
+            "O25": ov_hit, "BTTS": bt_hit, "O25_bps": ov_bps, "BTTS_bps": bt_bps, "PnL": pnl_sum,
+        })
+        if flip == 1 or mae >= 3:
+            miss_rows.append((
+                r["Date"], r["Engine Tier"], r["Competition"],
+                f"{r['Home Team']} vs {r['Away Team']}",
+                r["Most Likely Score"], r["Actual Score"], flip, mae,
+                r["Shock Alert"], "OPPOSITE-WINNER FLIP" if flip == 1 else "HIGH GOAL VARIANCE (>=3 MAE)",
+            ))
+        tel_rows.append({
+            "Snapshot Date": r["Snapshot Date"],
+            "Engine Tier": r["Engine Tier"],
+            "Country": r["Country"],
+            "Competition": r["Competition"],
+            "Date": r["Date"],
+            "Home Team": r["Home Team"],
+            "Away Team": r["Away Team"],
+            "Most Likely Score": r["Most Likely Score"],
+            "Actual Score": r["Actual Score"],
+            "Exact Hit": exact,
+            "Dir Hit": dir_hit,
+            "Opposite Flip": flip,
+            "Goal MAE": mae,
+            "Model P(O2.5)": round(p_ov, 4) if math.isfinite(p_ov) else "",
+            "Close Mkt P(O2.5)": round(p_mkt_ov, 4) if math.isfinite(p_mkt_ov) else "",
+            "Brier O2.5 Mod": round(br_ov_mod, 5) if math.isfinite(br_ov_mod) else "",
+            "Brier O2.5 Mkt": round(br_ov_mkt, 5) if math.isfinite(br_ov_mkt) else "",
+            "O2.5 Edge (bps)": round(ov_bps, 1) if math.isfinite(ov_bps) else "",
+            "LL O2.5 Mod": round(ll_ov_mod, 4) if math.isfinite(ll_ov_mod) else "",
+            "LL O2.5 Mkt": round(ll_ov_mkt, 4) if math.isfinite(ll_ov_mkt) else "",
+            "Model P(BTTS)": round(p_bt, 4) if math.isfinite(p_bt) else "",
+            "Close Mkt P(BTTS)": round(p_mkt_bt, 4) if math.isfinite(p_mkt_bt) else "",
+            "Brier BTTS Mod": round(br_bt_mod, 5) if math.isfinite(br_bt_mod) else "",
+            "Brier BTTS Mkt": round(br_bt_mkt, 5) if math.isfinite(br_bt_mkt) else "",
+            "BTTS Edge (bps)": round(bt_bps, 1) if math.isfinite(bt_bps) else "",
+            "LL BTTS Mod": round(ll_bt_mod, 4) if math.isfinite(ll_bt_mod) else "",
+            "LL BTTS Mkt": round(ll_bt_mkt, 4) if math.isfinite(ll_bt_mkt) else "",
+            "Close O2.5 Over": round(hrec["ou25_o"], 2) if (hrec and math.isfinite(hrec["ou25_o"])) else "",
+            "Close BTTS Yes": round(hrec["btts_y"], 2) if (hrec and math.isfinite(hrec["btts_y"])) else "",
+            "Match_URL": r["Match_URL"],
+        })
+
+        for ci, (col, _) in enumerate(t1_cols, 1):
             val = r.get(col, "")
             c = ws1.cell(ri, ci, val)
             c.font = f_body
             c.border = border
-            c.alignment = left if col in ("Engine_Tier", "Country", "Competition", "HomeTeam", "AwayTeam") else center
+            c.alignment = left if col in ("Engine Tier", "Country", "Competition", "Home Team", "Away Team", "Shock Alert", "Totals Bet (O/U 2.5)", "BTTS Bet (Yes/No)") else center
+            if col in ("Most Likely Score", "Actual Score"):
+                c.number_format = "@"
             if ri % 2 == 1:
                 c.fill = zebra
-            if col in ("Exact_Hit", "Dir_Hit", "O25_Hit", "BTTS_Hit") and str(val) == "1":
-                c.fill = green
-                c.font = f_bold
-            elif col == "Opposite_Flip" and str(val) == "1":
-                c.fill = red
-                c.font = f_bold
-            elif col == "Ticket_Result":
+            if col == "Actual Score":
+                if exact:
+                    c.fill = green
+                    c.font = f_bold
+                elif flip:
+                    c.fill = red
+                    c.font = f_bold
+                elif dir_hit:
+                    c.fill = amber
+            elif col in ("Totals Result", "BTTS Result"):
                 if str(val) == "WON":
                     c.fill = green
                     c.font = f_bold
@@ -223,8 +322,7 @@ def _build_scorecard_workbook(df: pd.DataFrame, out_xlsx: Path) -> None:
         ("Engine Tier", 24), ("Competition", 28), ("Settled", 10),
         ("Exact %", 10), ("Dir %", 10), ("Flip %", 10), ("Avg MAE", 10),
         ("O2.5 Hit %", 11), ("BTTS Hit %", 11),
-        ("O2.5 Brier Δ (bps)", 18), ("BTTS Brier Δ (bps)", 18),
-        ("Tickets", 10), ("Net PnL (u)", 12),
+        ("O2.5 Brier Δ (bps)", 18), ("BTTS Brier Δ (bps)", 18), ("Net PnL (u)", 12),
     ]
     for ci, (lbl, w) in enumerate(lb_hdrs, 1):
         c = ws2.cell(3, ci, lbl)
@@ -235,30 +333,19 @@ def _build_scorecard_workbook(df: pd.DataFrame, out_xlsx: Path) -> None:
         ws2.column_dimensions[get_column_letter(ci)].width = w
     ws2.freeze_panes = "A4"
 
-    if len(settled):
-        s_num = settled.copy()
-        for col in ("Exact_Hit", "Dir_Hit", "Opposite_Flip", "Goal_MAE", "O25_Hit", "BTTS_Hit",
-                    "Brier_O25_Mod", "Brier_O25_Mkt", "Brier_BTTS_Mod", "Brier_BTTS_Mkt", "Ticket_PnL"):
-            s_num[col] = pd.to_numeric(s_num[col], errors="coerce")
-
-        ri = 4
-        for (tier, comp), grp in s_num.groupby(["Engine_Tier", "Competition"]):
-            n_g = len(grp)
-            d_ov = (grp["Brier_O25_Mod"] - grp["Brier_O25_Mkt"]).dropna()
-            d_bt = (grp["Brier_BTTS_Mod"] - grp["Brier_BTTS_Mkt"]).dropna()
-            t_pnl = grp["Ticket_PnL"].dropna()
+    if lb_rows:
+        lb_df = pd.DataFrame(lb_rows)
+        for ri, ((tier, comp), grp) in enumerate(lb_df.groupby(["Engine Tier", "Competition"]), 4):
+            o_bps = grp["O25_bps"].dropna()
+            b_bps = grp["BTTS_bps"].dropna()
             vals = [
-                tier, comp, n_g,
-                f"{grp['Exact_Hit'].mean()*100:.1f}%",
-                f"{grp['Dir_Hit'].mean()*100:.1f}%",
-                f"{grp['Opposite_Flip'].mean()*100:.1f}%",
-                round(float(grp["Goal_MAE"].mean()), 2),
-                f"{grp['O25_Hit'].mean()*100:.1f}%",
-                f"{grp['BTTS_Hit'].mean()*100:.1f}%",
-                round(float(d_ov.mean() * 10000), 1) if len(d_ov) else "",
-                round(float(d_bt.mean() * 10000), 1) if len(d_bt) else "",
-                int(len(t_pnl)),
-                round(float(t_pnl.sum()), 2) if len(t_pnl) else 0.0,
+                tier, comp, len(grp),
+                f"{grp['Exact'].mean()*100:.1f}%", f"{grp['Dir'].mean()*100:.1f}%",
+                f"{grp['Flip'].mean()*100:.1f}%", round(float(grp["MAE"].mean()), 2),
+                f"{grp['O25'].mean()*100:.1f}%", f"{grp['BTTS'].mean()*100:.1f}%",
+                round(float(o_bps.mean()), 1) if len(o_bps) else "",
+                round(float(b_bps.mean()), 1) if len(b_bps) else "",
+                round(float(grp["PnL"].sum()), 2),
             ]
             for ci, v in enumerate(vals, 1):
                 c = ws2.cell(ri, ci, v)
@@ -267,15 +354,14 @@ def _build_scorecard_workbook(df: pd.DataFrame, out_xlsx: Path) -> None:
                 c.alignment = left if ci <= 2 else center
                 if ci in (10, 11) and isinstance(v, (int, float)):
                     c.fill = green if v < 0 else (red if v > 50 else amber)
-            ri += 1
 
     # --- TAB 3: Miss Autopsy ---
     ws3 = wb.create_sheet("Miss Autopsy")
-    ws3["A1"] = "MISS AUTOPSY — HIGHEST-ERROR & OPPOSITE-FLIP MATCHES (KANBAN INPUT)"
+    ws3["A1"] = "MISS AUTOPSY — FLIPS & HIGH-ERROR MATCHES (KANBAN INPUT)"
     ws3["A1"].font = f_title
     ma_hdrs = [
-        ("Match Date", 13), ("Engine Tier", 22), ("Competition", 24), ("Match", 32),
-        ("Pred Score", 11), ("Actual Score", 12), ("Flip", 8), ("Goal MAE", 10),
+        ("Date", 13), ("Engine Tier", 22), ("Competition", 24), ("Match", 32),
+        ("Pred Score", 12), ("Actual Score", 12), ("Flip", 8), ("Goal MAE", 10),
         ("Shock Alert", 24), ("Autopsy Flag", 28),
     ]
     for ci, (lbl, w) in enumerate(ma_hdrs, 1):
@@ -287,28 +373,43 @@ def _build_scorecard_workbook(df: pd.DataFrame, out_xlsx: Path) -> None:
         ws3.column_dimensions[get_column_letter(ci)].width = w
     ws3.freeze_panes = "A4"
 
-    if len(settled):
-        s_a = settled.copy()
-        s_a["_mae"] = pd.to_numeric(s_a["Goal_MAE"], errors="coerce").fillna(0)
-        s_a["_flp"] = pd.to_numeric(s_a["Opposite_Flip"], errors="coerce").fillna(0)
-        misses = s_a[(s_a["_flp"] == 1) | (s_a["_mae"] >= 3.0)].sort_values(["_flp", "_mae"], ascending=False)
-        for ri, (_, r) in enumerate(misses.iterrows(), 4):
-            flag = "OPPOSITE-WINNER FLIP" if r["_flp"] == 1 else "HIGH GOAL VARIANCE (>=3 MAE)"
-            vals = [
-                r["Match_Date"], r["Engine_Tier"], r["Competition"],
-                f"{r['HomeTeam']} vs {r['AwayTeam']}",
-                r["Most_Likely_Score"], r["Actual_Score"],
-                int(r["_flp"]), round(float(r["_mae"]), 1),
-                r["Shock_Alert"], flag,
-            ]
-            for ci, v in enumerate(vals, 1):
-                c = ws3.cell(ri, ci, v)
+    miss_rows.sort(key=lambda x: (-x[6], -x[7]))
+    for ri, row_t in enumerate(miss_rows, 4):
+        for ci, v in enumerate(row_t, 1):
+            c = ws3.cell(ri, ci, v)
+            c.font = f_body
+            c.border = border
+            c.alignment = left if ci in (2, 3, 4, 9, 10) else center
+            if ci == 10:
+                c.fill = red if row_t[6] == 1 else amber
+                c.font = f_bold
+
+    # --- TAB 4: Quant Telemetry (Brier, Log-Loss & Closing Market CLV) ---
+    ws4 = wb.create_sheet("Quant Telemetry (Brier & CLV)")
+    ws4["A1"] = "DEEP QUANT TELEMETRY — LAW 11 BRIER SCORE, LOG-LOSS & CLOSING-MARKET BENCHMARKING"
+    ws4["A1"].font = f_title
+    tel_df = pd.DataFrame(tel_rows)
+    if len(tel_df):
+        for ci, col in enumerate(tel_df.columns, 1):
+            c = ws4.cell(3, ci, col)
+            c.fill = slate
+            c.font = f_hdr
+            c.alignment = center
+            c.border = border
+            ws4.column_dimensions[get_column_letter(ci)].width = 18 if ci <= 7 else 14
+        ws4.freeze_panes = "A4"
+        for ri, (_, tr) in enumerate(tel_df.iterrows(), 4):
+            for ci, col in enumerate(tel_df.columns, 1):
+                v = tr[col]
+                c = ws4.cell(ri, ci, v)
                 c.font = f_body
                 c.border = border
-                c.alignment = left if ci in (2, 3, 4, 9, 10) else center
-                if ci == 10:
-                    c.fill = red if r["_flp"] == 1 else amber
-                    c.font = f_bold
+                c.alignment = left if col in ("Engine Tier", "Country", "Competition", "Home Team", "Away Team", "Match_URL") else center
+                if col in ("Most Likely Score", "Actual Score"):
+                    c.number_format = "@"
+                if col in ("O2.5 Edge (bps)", "BTTS Edge (bps)") and isinstance(v, (int, float)):
+                    c.fill = green if v < 0 else (red if v > 50 else amber)
+        _atomic_write_csv(tel_df, out_tel_csv)
 
     out_xlsx.parent.mkdir(parents=True, exist_ok=True)
     wb.save(out_xlsx)
@@ -319,97 +420,53 @@ def main() -> int:
         print(f"No ledger found at {MASTER_LEDGER_PATH}. Run predict_all_upcoming_universe.py first.")
         return 1
 
-    df = pd.read_csv(MASTER_LEDGER_PATH, dtype=str, keep_default_na=False)
+    df = pd.read_csv(MASTER_LEDGER_PATH, dtype=str, keep_default_na=False, encoding="utf-8-sig")
     for c in LEDGER_COLUMNS:
         if c not in df.columns:
             df[c] = ""
     df = df[LEDGER_COLUMNS]
+    df["Engine Tier"] = df["Engine Tier"].map(_clean_engine_tier)
+    df["Most Likely Score"] = df["Most Likely Score"].map(_excel_safe_score)
+    df["Actual Score"] = df["Actual Score"].map(_excel_safe_score)
 
-    pending_mask = df["Status"] != "SETTLED"
-    by_url, by_key = _load_historical_lookup("2026-01-01")
-    now_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
+    by_url, by_key = _load_historical_lookup()
     newly_settled = 0
-    for idx in df[pending_mask].index:
+    for idx in df[df["Status"] != "SETTLED"].index:
         u = _normalize_url(df.at[idx, "Match_URL"])
         rec = by_url.get(u) if u else None
         if rec is None:
-            dt_p = pd.to_datetime(df.at[idx, "Match_Date"], format="mixed", errors="coerce")
+            dt_p = pd.to_datetime(df.at[idx, "Date"], format="mixed", errors="coerce")
             if pd.notna(dt_p):
                 key = (
                     dt_p.strftime("%Y-%m-%d"),
-                    canonicalize_team_name(df.at[idx, "HomeTeam"]),
-                    canonicalize_team_name(df.at[idx, "AwayTeam"]),
+                    canonicalize_team_name(df.at[idx, "Home Team"]),
+                    canonicalize_team_name(df.at[idx, "Away Team"]),
                 )
                 rec = by_key.get(key)
         if rec is None:
             continue
-
         ah, aa = rec["ah"], rec["aa"]
-        mls = str(df.at[idx, "Most_Likely_Score"]).strip()
-        if "-" in mls:
-            ph, pa = map(int, mls.split("-")[:2])
-        else:
-            ph, pa = 1, 1
-
-        p_dir = 1 if ph > pa else (-1 if pa > ph else 0)
-        a_dir = 1 if ah > aa else (-1 if aa > ah else 0)
-        exact = int(ph == ah and pa == aa)
-        dir_hit = int(p_dir == a_dir)
-        flip = int(p_dir != 0 and a_dir != 0 and p_dir != a_dir)
-        mae = abs(ph - ah) + abs(pa - aa)
-
-        y_ov = int((ah + aa) >= 3)
-        y_bt = int(ah >= 1 and aa >= 1)
-        p_ov = _f(df.at[idx, "Prob_Over25"])
-        p_bt = _f(df.at[idx, "Prob_BTTS"])
-        ov_hit = int((p_ov >= 0.50) == (y_ov == 1)) if math.isfinite(p_ov) else ""
-        bt_hit = int((p_bt >= 0.50) == (y_bt == 1)) if math.isfinite(p_bt) else ""
-
-        p_mkt_ov = _devig_2way(rec["ou25_o"], rec["ou25_u"])
-        p_mkt_bt = _devig_2way(rec["btts_y"], rec["btts_n"])
-        br_ov_mod = round((p_ov - y_ov) ** 2, 5) if math.isfinite(p_ov) else ""
-        br_ov_mkt = round((p_mkt_ov - y_ov) ** 2, 5) if math.isfinite(p_mkt_ov) else ""
-        br_bt_mod = round((p_bt - y_bt) ** 2, 5) if math.isfinite(p_bt) else ""
-        br_bt_mkt = round((p_mkt_bt - y_bt) ** 2, 5) if math.isfinite(p_mkt_bt) else ""
-
-        t_mkt, t_pick, t_odds = _parse_active_ticket(df.at[idx, "Totals_Bet"], df.at[idx, "BTTS_Bet"])
-        t_res, t_pnl = _grade_ticket(t_pick, t_odds, ah, aa)
-
+        t_res, t_pnl = _grade_bet_str(df.at[idx, "Totals Bet (O/U 2.5)"], ah, aa)
+        b_res, b_pnl = _grade_bet_str(df.at[idx, "BTTS Bet (Yes/No)"], ah, aa)
+        df.at[idx, "Actual Score"] = f"{ah} - {aa}"
+        df.at[idx, "Totals Result"] = t_res
+        df.at[idx, "BTTS Result"] = b_res
+        df.at[idx, "Totals PnL"] = t_pnl
+        df.at[idx, "BTTS PnL"] = b_pnl
         df.at[idx, "Status"] = "SETTLED"
-        df.at[idx, "Actual_Score"] = f"{ah}-{aa}"
-        df.at[idx, "Actual_H"] = str(ah)
-        df.at[idx, "Actual_A"] = str(aa)
-        df.at[idx, "Exact_Hit"] = str(exact)
-        df.at[idx, "Dir_Hit"] = str(dir_hit)
-        df.at[idx, "Opposite_Flip"] = str(flip)
-        df.at[idx, "Goal_MAE"] = str(mae)
-        df.at[idx, "O25_Hit"] = str(ov_hit)
-        df.at[idx, "BTTS_Hit"] = str(bt_hit)
-        df.at[idx, "Brier_O25_Mod"] = str(br_ov_mod)
-        df.at[idx, "Brier_O25_Mkt"] = str(br_ov_mkt)
-        df.at[idx, "Brier_BTTS_Mod"] = str(br_bt_mod)
-        df.at[idx, "Brier_BTTS_Mkt"] = str(br_bt_mkt)
-        df.at[idx, "Closing_O25_Over"] = f"{rec['ou25_o']:.2f}" if math.isfinite(rec["ou25_o"]) else ""
-        df.at[idx, "Closing_BTTS_Yes"] = f"{rec['btts_y']:.2f}" if math.isfinite(rec["btts_y"]) else ""
-        df.at[idx, "Ticket_Market"] = t_mkt
-        df.at[idx, "Ticket_Pick"] = t_pick
-        df.at[idx, "Ticket_Odds"] = f"{t_odds:.2f}" if math.isfinite(t_odds) else ""
-        df.at[idx, "Ticket_Result"] = t_res
-        df.at[idx, "Ticket_PnL"] = f"{t_pnl:+.2f}" if math.isfinite(t_pnl) else ""
-        df.at[idx, "Settled_At_UTC"] = now_ts
         newly_settled += 1
 
     _atomic_write_csv(df, MASTER_LEDGER_PATH)
-    _build_scorecard_workbook(df, SCORECARD_XLSX)
+    _build_scorecard_and_telemetry(df, by_url, by_key, SCORECARD_XLSX, TELEMETRY_CSV)
 
     tot_settled = int((df["Status"] == "SETTLED").sum())
     tot_pending = int((df["Status"] != "SETTLED").sum())
     print("=" * 90)
-    print(f"✅ ORACLE PREDICTION SETTLEMENT COMPLETE")
+    print("✅ ORACLE SETTLEMENT COMPLETE (CLEAN EXECUTIVE LEDGER + DEEP QUANT TELEMETRY)")
     print(f"   Newly Settled Now : +{newly_settled} | Total Settled: {tot_settled:,} | Pending: {tot_pending:,}")
-    print(f"   Master Ledger CSV : {MASTER_LEDGER_PATH}")
-    print(f"   Audit Scorecard   : {SCORECARD_XLSX}")
+    print(f"   Executive Ledger  : {MASTER_LEDGER_PATH}")
+    print(f"   Deep Telemetry CSV: {TELEMETRY_CSV}")
+    print(f"   4-Tab Scorecard   : {SCORECARD_XLSX}")
     print("=" * 90)
     return 0
 
