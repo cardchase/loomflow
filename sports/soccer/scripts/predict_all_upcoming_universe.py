@@ -56,6 +56,7 @@ from sports.soccer.engine.data_sanitizer import (
     canonicalize_team_name,
     sanitize_odds_dataframe,
 )
+from sports.soccer.engine.prediction_ledger import MASTER_LEDGER_PATH, append_predictions_to_master_ledger
 from sports.soccer.engine.scoreline_harmonizer import compute_3d_market_shocks
 from sports.soccer.engine.vnext2_pipeline import (
     PLAIN_ENGLISH_SHOCK_ALERTS,
@@ -250,7 +251,10 @@ def score_vanilla_dc_row(row: pd.Series) -> Dict[str, Any]:
         "FT_DrawOdds": round(od, 2) if math.isfinite(od) else None,
         "FT_AwayOdds": round(oa, 2) if math.isfinite(oa) else None,
         "OU25_Over": round(o25, 2) if math.isfinite(o25) else None,
+        "OU25_Under": round(u25, 2) if math.isfinite(u25) else None,
         "BTTS_Yes_Odds": round(by, 2) if math.isfinite(by) else None,
+        "BTTS_No": round(bn, 2) if math.isfinite(bn) else None,
+        "URL": str(row.get("URL", "")),
         "Totals_Bet": "FORECAST ONLY (Vanilla)",
         "BTTS_Bet": "FORECAST ONLY (Vanilla)",
         "Engine_Note": "Vanilla Market-Implied Dixon-Coles (Forecast Only)",
@@ -718,7 +722,10 @@ def main() -> None:
                 "FT_DrawOdds": round(float(orig["FT_DrawOdds"]), 2) if pd.notna(orig.get("FT_DrawOdds")) else None,
                 "FT_AwayOdds": round(float(orig["FT_AwayOdds"]), 2) if pd.notna(orig.get("FT_AwayOdds")) else None,
                 "OU25_Over": round(float(orig["OU25_Over"]), 2) if pd.notna(orig.get("OU25_Over")) else None,
+                "OU25_Under": round(float(orig["OU25_Under"]), 2) if pd.notna(orig.get("OU25_Under")) else None,
                 "BTTS_Yes_Odds": round(float(orig["BTTS_Yes"]), 2) if pd.notna(orig.get("BTTS_Yes")) else None,
+                "BTTS_No": round(float(orig["BTTS_No"]), 2) if pd.notna(orig.get("BTTS_No")) else None,
+                "URL": str(orig.get("URL", "")),
                 "Totals_Bet": t_dec,
                 "BTTS_Bet": b_dec,
                 "Engine_Note": note,
@@ -740,6 +747,7 @@ def main() -> None:
 
     out_excel = Path(args.out_excel)
     build_universe_workbook(out_df, tier1_matrices, out_excel, len(bundles))
+    led_stats = append_predictions_to_master_ledger(out_df)
 
     n_epl = int((out_df["Tier_Rank"] == 1).sum())
     n_ora = int((out_df["Tier_Rank"] == 2).sum())
@@ -749,6 +757,11 @@ def main() -> None:
     print(f"  🟢 Trained Oracle (Tier 1)  : {n_ora}")
     print(f"  ⚪ Vanilla DC (Universe)    : {n_van}")
     print(f"  Workbook saved to           : {out_excel}")
+    print(
+        f"  Master Ledger Updated       : {MASTER_LEDGER_PATH} "
+        f"(+{led_stats['added_new']} new, ~{led_stats['updated_same_day']} same-day refreshed, "
+        f"total={led_stats['total_ledger_rows']:,})"
+    )
 
 
 if __name__ == "__main__":
