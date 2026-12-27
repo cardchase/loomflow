@@ -12,28 +12,6 @@ __pycache__/
 # ==========================================
 .venv/
 venv/
-backend/venv/
-
-# ==========================================
-# Node.js & Web Builds
-# ==========================================
-node_modules/
-frontend/node_modules/
-dashboard/node_modules/
-dist/
-build/
-.vite/
-
-# ==========================================
-# LoomFlow Caches & Auto-Saves
-# ==========================================
-.loomflow_cache/
-backend/.autosaves/
-backend/.loomflow/
-backend/.vibe_cache/
-backend/.vibe/
-backend/loomflow_etl.db
-backend/vibe_etl.db
 
 # ==========================================
 # Logs, Scratches & Temporary Files
@@ -45,9 +23,6 @@ backend/vibe_etl.db
 *.swp
 *~
 scratch/
-backend/scratch/
-backend/outputs/
-backend/uploads/
 outputs/
 catboost_info/
 sports.zip
@@ -67,7 +42,6 @@ sports/soccer/data/soccer_historical_latest_sync.*
 # ==========================================
 .env
 .env.*
-backend/.env
 !*.env.example
 
 # ==========================================
