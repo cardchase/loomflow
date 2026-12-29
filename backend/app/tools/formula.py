@@ -3,7 +3,7 @@ from typing import Any, Dict
 import polars as pl
 
 from app.tools.base import BaseNode
-from app.utils.dtypes import cast_expr, parse_type
+from app.utils.dtypes import cast_expr, explain_overflow, parse_type
 from app.utils.expressions import ExpressionError, compile_expression
 
 
@@ -35,7 +35,7 @@ class FormulaNode(BaseNode):
             except ExpressionError as exc:
                 raise ExpressionError(f"Formula for '{name}': {exc}")
             except Exception as exc:
-                raise ExpressionError(f"Formula for '{name}' failed: {str(exc).splitlines()[0]}")
+                raise ExpressionError(f"Formula for '{name}' failed: {explain_overflow(str(exc)).splitlines()[0]}")
             if target is not None and value.dtype != target and before.height:
                 lost = df[name].null_count() - before.select(value.expr.alias("x").null_count()).item()
                 if lost > 0:

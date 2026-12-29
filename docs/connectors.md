@@ -26,15 +26,21 @@ If a connector does not work with your service, please [open an issue](https://g
 
 To read files listed in a table, or a whole folder, connect **Folder Input** to **Dynamic Input**.
 
-**File Output** writes CSV, Excel, Parquet, JSON, JSON Lines, Arrow, Avro and HTML.
+**File Output** writes CSV, Excel, Parquet, JSON, JSON Lines, Arrow, Avro and HTML. Rows added to an existing CSV file follow its separator and encoding.
+
+Excel has limits that other formats do not. Dates before 1900 and whole numbers of 16 digits or more are saved as text, times lose their time zone, and text is cut off after 32,767 characters. The log says so when dates, time zones or long text are affected.
 
 ## Databases
 
 **DB-In** runs a query and **DB-Out** writes a table. Enter the host, user and password, or a connection string such as `postgresql://user:password@host:5432/database`. The drivers for PostgreSQL, MySQL, SQL Server, Oracle and SQLite are included.
 
-DB-In accepts one query at a time and rejects statements that change data. On PostgreSQL and SQLite, the connection itself is read-only too. The check is a safeguard against mistakes, not a replacement for permissions, so use a database account that can only read.
+DB-In accepts one query at a time and rejects statements that change data. On PostgreSQL, MySQL and SQLite, the connection itself is read-only too. The check is a safeguard against mistakes, not a replacement for permissions, so use a database account that can only read.
 
-DB-Out can add rows, create a table, replace the rows, recreate the table, update matching rows, or update matching rows and add new ones. The last two need key columns. Rows are written in one transaction, so a write that fails leaves the old rows in place. The exception is **Drop the table and create it again** on MySQL, Oracle and SQLite, where dropping a table cannot be undone. Use **Replace all rows, keep the table** there, or make a backup first.
+DB-Out can add rows, create a table, replace the rows, recreate the table, update matching rows, or update matching rows and add new ones. The last two need key columns. A write that fails or is stopped leaves the table as it was. PostgreSQL, SQL Server and SQLite write in one transaction. MySQL and Oracle cannot undo a dropped table, so **Drop the table and create it again** fills a new table there first, and replaces the old one only when every row is in.
+
+**Drop the table and create it again** also removes the indexes, keys and permissions of the old table. Use **Replace all rows, keep the table** to keep them. On MySQL, that option can only be undone for tables that support transactions, which InnoDB tables do.
+
+Decimal columns are read as ordinary numbers when those hold every digit. A column with values of more than 15 digits stays an exact decimal.
 
 Microsoft Access files can be read on Windows with Microsoft's Access Database Engine installed.
 

@@ -117,7 +117,17 @@ def open_engine(url: URL) -> sa.Engine:
     if url.drivername.startswith("mysql"):
         # MySQL's default level can't see a staging table made after the transaction began.
         options["isolation_level"] = "READ COMMITTED"
-    return sa.create_engine(url, connect_args=args, poolclass=sa.pool.NullPool, **options)
+    engine = sa.create_engine(url, connect_args=args, poolclass=sa.pool.NullPool, **options)
+    if url.drivername == "sqlite":
+        # Left alone, Python's driver starts no transaction for DROP and CREATE, so a failed write could not be undone.
+        @sa.event.listens_for(engine, "connect")
+        def _manual(connection: Any, record: Any) -> None:
+            connection.isolation_level = None
+
+        @sa.event.listens_for(engine, "begin")
+        def _begin(conn: sa.Connection) -> None:
+            conn.exec_driver_sql("BEGIN")
+    return engine
 
 
 def friendly(exc: Exception, url: Optional[URL] = None) -> str:
@@ -131,7 +141,7 @@ def friendly(exc: Exception, url: Optional[URL] = None) -> str:
 # --------------------------------------------------------------------------- reading
 
 _WRITES = re.compile(r"""\b(?:INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+[\w."`\[\]]+\s+SET|MERGE\s+INTO|REPLACE\s+INTO|TRUNCATE\s+(?:TABLE\s+)?\w
-    |DROP\s+\w+|ALTER\s+\w+|CREATE\s+\w+|GRANT\s+\w+|REVOKE\s+\w+|SELECT\s[^;]*?\sINTO\s+(?:OUTFILE|DUMPFILE|\#?\w+\s+FROM))\b""", re.I | re.X)
+    |DROP\s+\w+|ALTER\s+\w+|CREATE\s+\w+|GRANT\s+\w+|REVOKE\s+\w+|SELECT\s[^;]*?\sINTO\s+(?:OUTFILE|DUMPFILE|[\#\w."`\[\]]+\s+FROM))\b""", re.I | re.X)
 
 
 def strip_sql(query: str) -> str:
@@ -139,6 +149,8 @@ def strip_sql(query: str) -> str:
     pattern = r"""('(?:[^']|'')*')|("(?:[^"]|"")*")|(`[^`]*`)|(--[^\n]*)|(/\*.*?\*/)"""
 
     def swap(m: re.Match) -> str:
+        if m.group(5) and re.match(r"/\*M?!", m.group(5)):
+            return " " + re.sub(r"^/\*M?!\d*", "", m.group(5))[:-2] + " "  # MySQL runs what is in these comments.
         return "''" if m.group(1) else '"x"' if m.group(2) else "`x`" if m.group(3) else " "
     return re.sub(pattern, swap, query, flags=re.S)
 
@@ -156,12 +168,15 @@ def check_read_only(query: str) -> str:
     return re.sub(r";\s*$", "", query.strip())
 
 
-def read_query(url: URL, query: str, log: Log = lambda m: None) -> pl.DataFrame:
+def read_query(url: URL, query: str, log: Log = lambda m: None, tick: Callable[[], None] = lambda: None) -> pl.DataFrame:
     engine = open_engine(url)
     try:
         with engine.connect() as conn:
+            # Not on Oracle: its read-only transactions refuse a table that was created or changed moments ago (ORA-01466).
             if url.drivername.startswith("postgresql"):
                 conn.exec_driver_sql("SET TRANSACTION READ ONLY")
+            elif url.drivername.startswith("mysql"):
+                conn.exec_driver_sql("SET SESSION TRANSACTION READ ONLY")
             elif url.drivername == "sqlite":
                 conn.exec_driver_sql("PRAGMA query_only = ON")
             # Without parameters, % and : in the query are left alone.
@@ -171,6 +186,7 @@ def read_query(url: URL, query: str, log: Log = lambda m: None) -> pl.DataFrame:
             names = _unique(list(result.keys()))
             batches = []
             while True:
+                tick()
                 rows = result.fetchmany(100_000)
                 if not rows:
                     break
@@ -197,8 +213,7 @@ def _to_frame(names: List[str], batches: List[list], log: Log) -> pl.DataFrame:
         values = [row[i] for batch in batches for row in batch]
         kinds = {type(v) for v in values if v is not None}
         if kinds and kinds <= {decimal.Decimal, int, float} and decimal.Decimal in kinds:
-            # Money columns stay exact where they can.
-            values = [None if v is None else float(v) for v in values]
+            values = _numbers(values)
         elif len(kinds) > 1 and not kinds <= {int, float}:
             log(f"'{name}' mixes types, so it is read as text.")
             values = [None if v is None else v.decode("utf-8", "replace") if isinstance(v, bytes) else str(v) for v in values]
@@ -206,10 +221,24 @@ def _to_frame(names: List[str], batches: List[list], log: Log) -> pl.DataFrame:
             values = [None if v is None else str(v) for v in values]  # UUID, ranges, network types
         elif kinds == {memoryview}:
             values = [None if v is None else bytes(v) for v in values]
-        if int in kinds and any(v is not None and abs(v) > 2 ** 63 - 1 for v in values if isinstance(v, int)):
+        if int in kinds and not isinstance(values, pl.Series) and any(v is not None and abs(v) > 2 ** 63 - 1 for v in values if isinstance(v, int)):
             values = [None if v is None else str(v) for v in values]
-        columns.append(pl.Series(name, values, strict=False))
+        columns.append(values.alias(name) if isinstance(values, pl.Series) else pl.Series(name, values, strict=False))
     return pl.DataFrame(columns)
+
+
+def _numbers(values: list) -> Any:
+    """Decimals become ordinary numbers when those hold every digit (15 are always safe). Longer ones stay exact decimals."""
+    import decimal
+    whole = lambda v: v if isinstance(v, decimal.Decimal) else decimal.Decimal(str(v))
+    exact = [whole(v) for v in values if v is not None]
+    if all(not v.is_finite() or len(v.normalize().as_tuple().digits) <= 15 for v in exact):
+        return [None if v is None else float(v) for v in values]
+    scale = max((-v.as_tuple().exponent for v in exact if v.is_finite()), default=0)
+    left = max((v.adjusted() + 1 for v in exact if v.is_finite()), default=1)
+    if not all(v.is_finite() for v in exact) or scale < 0 or max(left, 0) + scale > 38:
+        return [None if v is None else str(v) for v in values]
+    return pl.Series([None if v is None else whole(v) for v in values], dtype=pl.Decimal(38, scale))
 
 
 def read_access(path: str, query: str) -> pl.DataFrame:
@@ -308,7 +337,10 @@ def _insert(conn: sa.Connection, table: sa.Table, df: pl.DataFrame, tick: Callab
 
 def write_table(url: URL, raw_table: str, df: pl.DataFrame, mode: str, keys: List[str], log: Log,
                 tick: Callable[[], None] = lambda: None) -> None:
-    """All changes happen in one transaction, so a failure leaves the table as it was."""
+    """
+    A failure leaves the table as it was. PostgreSQL, SQL Server and SQLite do everything in one
+    transaction. MySQL and Oracle can't undo DROP and CREATE, so a replacement is filled first and then swapped in.
+    """
     schema, table = split_table(raw_table)
     if not df.width:
         raise ConfigurationError("The incoming data has no columns.")
@@ -316,15 +348,18 @@ def write_table(url: URL, raw_table: str, df: pl.DataFrame, mode: str, keys: Lis
     df = flatten_nested(df).with_columns([pl.when(pl.col(c).is_finite()).then(pl.col(c)).alias(c) for c, t in df.schema.items() if t.is_float()])
     df = df.with_columns([pl.col(c).cast(pl.Datetime("us")) for c, t in df.schema.items() if isinstance(t, pl.Datetime)])
     engine = open_engine(url)
+    dialect = engine.dialect.name
+    keeps_ddl = dialect in ("mysql", "oracle")
     leftovers: List[sa.Table] = []
+
+    def fresh(name: str) -> sa.Table:
+        types = _sql_types(df, dialect)
+        # Older MySQL and MariaDB servers would otherwise refuse text outside Western Europe.
+        return sa.Table(name, sa.MetaData(), *[sa.Column(c, types[c]) for c in df.columns], schema=schema, mysql_charset="utf8mb4")
+
     try:
         with engine.begin() as conn:
             exists = sa.inspect(conn).has_table(table, schema=schema)
-            dialect = conn.dialect.name
-
-            def fresh(name: str) -> sa.Table:
-                types = _sql_types(df, dialect)
-                return sa.Table(name, sa.MetaData(), *[sa.Column(c, types[c]) for c in df.columns], schema=schema)
 
             if mode == CREATE and exists:
                 raise ConfigurationError(f"The table '{raw_table}' already exists.")
@@ -332,6 +367,17 @@ def write_table(url: URL, raw_table: str, df: pl.DataFrame, mode: str, keys: Lis
                 if not exists:
                     raise ConfigurationError(f"The table '{raw_table}' does not exist, so there is nothing to update.")
                 _merge(conn, engine, schema, table, df, keys, mode, log, tick, leftovers)
+                return
+            if keeps_ddl and (mode == REPLACE or not exists):
+                target = fresh(f"loomflow_new_{uuid.uuid4().hex[:10]}")
+                leftovers.append(target)
+                target.create(conn)
+                if df.height:
+                    _insert(conn, target, df, tick)
+                conn.commit()
+                _swap_in(engine, target, table if exists else None, table)
+                leftovers.remove(target)
+                log(f"Created the table '{raw_table}'.")
                 return
             if mode == REPLACE and exists:
                 sa.Table(table, sa.MetaData(), schema=schema).drop(conn)
@@ -352,8 +398,39 @@ def write_table(url: URL, raw_table: str, df: pl.DataFrame, mode: str, keys: Lis
         # Only now has the transaction let go of the staging table. Dropping it earlier would wait forever.
         for stage in leftovers:
             with engine.begin() as side:
-                stage.drop(side)
+                stage.drop(side, checkfirst=True)
         engine.dispose()
+
+
+def _swap_in(engine: sa.Engine, new: sa.Table, old_name: Optional[str], name: str) -> None:
+    """Gives the finished table its real name. The old one is only dropped once the new one is in place."""
+    quote = engine.dialect.identifier_preparer
+    full = lambda n: quote.format_table(sa.Table(n, sa.MetaData(), schema=new.schema))
+    old = f"loomflow_old_{uuid.uuid4().hex[:10]}"
+
+    def rename(conn: sa.Connection, *pairs: tuple) -> None:
+        if engine.dialect.name == "mysql":  # All of these at once, so nobody ever sees the table missing.
+            conn.exec_driver_sql("RENAME TABLE " + ", ".join(f"{full(a)} TO {full(b)}" for a, b in pairs))
+            return
+        done: List[tuple] = []
+        try:
+            for a, b in pairs:
+                conn.exec_driver_sql(f"ALTER TABLE {full(a)} RENAME TO {quote.quote(b)}")
+                done.insert(0, (b, a))
+        except Exception:
+            for a, b in done:
+                conn.exec_driver_sql(f"ALTER TABLE {full(a)} RENAME TO {quote.quote(b)}")
+            raise
+
+    with engine.begin() as conn:
+        if old_name is None:
+            return rename(conn, (new.name, name))
+        rename(conn, (old_name, old), (new.name, name))
+        try:
+            conn.exec_driver_sql(f"DROP TABLE {full(old)}")
+        except Exception:
+            rename(conn, (name, new.name), (old, old_name))  # Another table refers to the old one, for example.
+            raise
 
 
 def _column_names(target: sa.Table, df: pl.DataFrame) -> Dict[str, str]:
@@ -397,7 +474,8 @@ def _merge(conn, engine, schema, table, df: pl.DataFrame, keys: List[str], mode:
     others = [c for c in unique.columns if c not in keys]
 
     stage = sa.Table(f"loomflow_stage_{uuid.uuid4().hex[:10]}", sa.MetaData(),
-                     *[sa.Column(c, target.c[c].type) for c in unique.columns], schema=schema)
+                     *[sa.Column(c, target.c[c].type) for c in unique.columns], schema=schema,
+                     **{k: v for k, v in target.kwargs.items() if "charset" in k or "collate" in k})
     # MySQL and Oracle commit when a table is created, so make the staging table on its own connection there.
     own = engine.dialect.name in ("mysql", "oracle")
     if own:

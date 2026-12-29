@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional
 import polars as pl
 
 from app.tools.base import BaseNode, ConfigurationError
-from app.utils.dtypes import is_numeric
+from app.utils.dtypes import is_numeric, wide
 from app.utils.writers import HTML_COLUMN
 
 # Fixed order, chosen so neighbours stay apart for colour-blind readers too.
@@ -64,6 +64,8 @@ class VisualizationNode(BaseNode):
         self.require_columns(df, [c for c in (x, y, z, color) if c])
         if not df.height:
             raise ConfigurationError("There are no rows to draw.")
+        # Totals of small whole numbers must not wrap around, and charts don't know exact decimals.
+        df = df.with_columns([pl.col(c).cast(pl.Float64) if isinstance(t, pl.Decimal) else wide(pl.col(c), t) for c, t in df.schema.items()])
         numeric = [c for c in ([y] if kind not in ("sankey", "heatmap") else []) + [z] if c]
         count = kind in TOTALS and self.text("aggregation", "sum") == "count"
         for col in numeric:

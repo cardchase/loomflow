@@ -3,7 +3,7 @@ from typing import Any, Callable, Dict
 import polars as pl
 
 from app.tools.base import BaseNode, ConfigurationError
-from app.utils.dtypes import cast_expr, is_numeric
+from app.utils.dtypes import cast_expr, exact, is_numeric
 
 NUMERIC_ONLY = {"sum", "mean", "median", "std", "var"}
 
@@ -64,7 +64,7 @@ class SummarizeNode(BaseNode):
                 if converted.null_count() > df[col].null_count() + int((df[col].str.strip_chars() == "").sum() or 0):
                     raise ConfigurationError(f"'{col}' holds text, so its {action} can't be worked out. Convert it to a number first.")
                 expr = cast_expr(expr, dtype, pl.Float64)
-            aggs.append(ACTIONS[action](expr).alias(out))
+            aggs.append((exact(expr, dtype, ACTIONS["sum"]) if action == "sum" else ACTIONS[action](expr)).alias(out))
             names.append(out)
             if col in self.upstream_semantic_metadata and action in ("sum", "min", "max", "mean", "median", "first", "last", "mode"):
                 semantic[out] = self.upstream_semantic_metadata[col]

@@ -5,11 +5,13 @@ import re
 import time
 from typing import Any, Dict, List, Set, Tuple
 
+import pandas  # noqa: F401  Loaded before any run: Plotly uses it as soon as it sees it, even while another workflow is still loading it.
 import polars as pl
 
 from app.cache import PipelineCache, cache_manager
 from app.registry import get_class
 from app.tools.base import CancelledError
+from app.utils.dtypes import explain_overflow
 
 NON_TOOLS = {"container", "comment", "commentNode", "containerNode", "group"}
 
@@ -318,7 +320,7 @@ def _run_node(node, name: str, links, nodes, cache: PipelineCache, session_id: s
         cache.add_global_log(f"{name}: {exc}")
         return True
     except Exception as exc:
-        message = str(exc) or type(exc).__name__
+        message = explain_overflow(str(exc)) or type(exc).__name__
         cache.set_node_error(node_id, message, elapsed(), logs + (executor.logs if executor else []))
         cache.add_global_log(f"{name}: {message}")
         return False

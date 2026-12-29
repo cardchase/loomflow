@@ -4,6 +4,29 @@ Notable changes to Loomflow, newest first.
 
 ## Unreleased
 
+### Fixed: data that could be lost or wrong
+- **DB-Out:** "Drop the table and create it again" lost the old rows on SQLite, MySQL and Oracle if the write failed or was stopped. The old table now stays until the new one is complete. A failed first write no longer leaves an empty table behind.
+- **Totals and formulas:** whole numbers from Parquet, Arrow and other files with small number types gave wrong, often negative, results above about 2 billion. They are now correct. A result that is too big for any whole number is an error.
+- **Decimal columns:** dividing or multiplying them rounded the answer to as many places as the column has.
+- **DB-In:** decimals of more than 15 digits lost their last digits.
+- **Filters and formulas:** ids of more than 15 digits could match a different id when one side was text.
+- **Union and joins:** very large unsigned numbers became empty.
+- **Adding rows to a CSV file** used commas even if the file used semicolons, tabs or pipes, and failed for files that were not UTF-8.
+- **Adding rows to an Excel file** turned text that starts with `=` into a formula.
+
+### Fixed: things that failed
+- Charts failed when two workflows started at the same time right after Loomflow did, such as two schedules.
+- DB-Out refused text such as Chinese or emoji on MySQL and MariaDB servers with an older default character set.
+- Excel, Avro, CSV and JSON files can now hold every column type, including time zones, durations and raw bytes. Excel files also accept dates before 1900.
+- JSON Lines files with certain rare characters could not be read back.
+- Two runs that write to the same file at once no longer mix their data.
+
+### Security
+- Other websites can no longer open Loomflow's pages in a frame, or trigger its downloads and file windows.
+- DB-In refuses more kinds of queries that write, and its connection is now read-only on MySQL too.
+- Saved workflows and backups are readable only by you on macOS and Linux.
+- Every change is tested against real databases, and the interface's packages are checked for known vulnerabilities.
+
 ### Documentation
 - New guides for getting started, everyday use, installation and deployment, configuration, connectors, security, troubleshooting and building tools.
 - A security policy, and templates for issues and pull requests.
