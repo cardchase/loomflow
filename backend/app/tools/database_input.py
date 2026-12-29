@@ -4,7 +4,7 @@ from typing import Any, Dict
 import polars as pl
 from sqlalchemy.engine import URL
 
-from app.tools.base import BaseNode, ConfigurationError, SecurityError
+from app.tools.base import BaseNode, CancelledError, ConfigurationError, SecurityError
 from app.utils.db import DIALECTS, build_url, check_read_only, connection_fields, friendly, read_access, read_query
 
 
@@ -33,8 +33,8 @@ class DatabaseInputExecutor(BaseNode):
         else:
             self.log(f"Connecting to {url.render_as_string(hide_password=True)}")
             try:
-                df = read_query(url, query, self.log)
-            except (ConfigurationError, SecurityError):
+                df = read_query(url, query, self.log, self.check_cancelled)
+            except (ConfigurationError, SecurityError, CancelledError):
                 raise
             except Exception as exc:
                 raise RuntimeError(f"Database error: {friendly(exc, url)}") from exc

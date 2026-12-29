@@ -29,6 +29,23 @@ def is_integer(dtype: Any) -> bool:
     return dtype is not None and dtype.is_integer()
 
 
+def wide(expr: pl.Expr, dtype: Any) -> pl.Expr:
+    """Small whole numbers, which Parquet and Arrow files often hold, wrap around when a result is too big for them."""
+    small = is_integer(dtype) and dtype not in (pl.Int64, pl.Int128)
+    return expr.cast(pl.Int64) if small else expr
+
+
+def exact(expr: pl.Expr, dtype: Any, work: Any) -> pl.Expr:
+    """Does whole-number work with room to spare. A result that does not fit is an error, never a wrong number."""
+    return work(expr.cast(pl.Int128)).cast(pl.Int64) if is_integer(dtype) else work(expr)
+
+
+def explain_overflow(message: str) -> str:
+    if "conversion from `i128`" in message or "conversion from `u64`" in message:
+        return "A result is too big for a whole number (more than 9,223,372,036,854,775,807). Change the column to a decimal number first."
+    return message
+
+
 def is_string(dtype: Any) -> bool:
     return dtype == pl.String or isinstance(dtype, (pl.Categorical, pl.Enum))
 
@@ -138,6 +155,8 @@ def flatten_nested(df: pl.DataFrame) -> pl.DataFrame:
             casts.append(cast_expr(pl.col(col), dtype, pl.String).alias(col))
         elif dtype == pl.Binary:
             casts.append(pl.col(col).bin.encode("base64").alias(col))
+        elif isinstance(dtype, pl.Duration):
+            casts.append(pl.col(col).dt.to_string("iso").alias(col))
     return df.with_columns(casts) if casts else df
 
 
@@ -149,7 +168,9 @@ def common_type(dtypes: Iterable[Any]) -> Any:
     if len(kinds) == 1:
         return kinds[0]
     if all(is_integer(t) for t in kinds):
-        return pl.Int64
+        return pl.Decimal(38, 0) if pl.UInt64 in kinds else pl.Int64
+    if all(is_integer(t) or isinstance(t, pl.Decimal) for t in kinds):
+        return pl.Decimal(38, max(t.scale for t in kinds if isinstance(t, pl.Decimal)))
     if all(is_numeric(t) for t in kinds):
         return pl.Float64
     if all(t == pl.Date or isinstance(t, pl.Datetime) for t in kinds):

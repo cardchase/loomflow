@@ -1,0 +1,63 @@
+# Runs on every change: code checks, all engine tests against real databases and cloud stand-ins, and the interface.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  engine:
+    name: Engine, databases and clouds
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: backend/requirements*.txt }
+      - run: python -m pip install --quiet --disable-pip-version-check -r requirements-dev.txt
+      - name: Check the code
+        run: ruff check .
+      - name: Start the databases and cloud stand-ins
+        run: docker compose -f tests/services.compose.yml up -d --wait --wait-timeout 300
+      - name: Engine tests
+        run: python -m pytest -n 4 -q --ignore tests/test_connectors.py --ignore tests/test_database_safety.py
+      - name: Connector tests
+        if: ${{ !cancelled() }}
+        env: { LOOMFLOW_TEST_SERVICES: "1" }
+        run: python -m pytest -q tests/test_connectors.py tests/test_database_safety.py
+      - name: Logs of the services
+        if: failure()
+        run: docker compose -f tests/services.compose.yml logs --tail 50
+
+  interface:
+    name: Interface
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: backend/requirements*.txt }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: python -m pip install --quiet --disable-pip-version-check -r backend/requirements.txt
+      - name: Install, check and look for known vulnerabilities
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm audit --audit-level=high
+      - name: Browser tests
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e

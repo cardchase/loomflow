@@ -3,7 +3,7 @@ from typing import Any, Dict
 import polars as pl
 
 from app.tools.base import BaseNode, ConfigurationError
-from app.utils.dtypes import is_numeric
+from app.utils.dtypes import exact, is_numeric, wide
 
 
 class RunningTotalNode(BaseNode):
@@ -37,7 +37,8 @@ class RunningTotalNode(BaseNode):
         if method not in make:
             raise ConfigurationError(f"Unknown method '{method}'.")
         fn, prefix = make[method]
-        exprs = [fn(pl.col(c)) for c in cols]
+        exprs = [exact(pl.col(c), df.schema[c], fn) if method in ("sum", "change") else
+                 fn(pl.col(c).cast(pl.Float64) if method in ("percent", "percent_change", "average") else wide(pl.col(c), df.schema[c])) for c in cols]
         if method in ("percent", "percent_change"):
             self._semantic_metadata = {prefix + c: "percentage" for c in cols}
         return df.with_columns([(e.over(groups) if groups else e).alias(prefix + c) for e, c in zip(exprs, cols)])

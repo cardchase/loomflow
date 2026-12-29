@@ -28,6 +28,7 @@ class WeightedAverageNode(BaseNode):
             if not is_numeric(df.schema[col]):
                 raise ConfigurationError(f"'{col}' is not a number.")
         used = pl.col(value).is_not_null() & pl.col(weight).is_not_null()
-        total = pl.col(weight).filter(used).sum()
-        average = ((pl.col(value) * pl.col(weight)).sum() / pl.when(total != 0).then(total)).alias(self.text("output_column") or "WeightedAverage")
+        amount, share = pl.col(value).cast(pl.Float64), pl.col(weight).cast(pl.Float64)
+        total = share.filter(used).sum()
+        average = ((amount * share).sum() / pl.when(total != 0).then(total)).alias(self.text("output_column") or "WeightedAverage")
         return df.group_by(groups, maintain_order=True).agg(average) if groups else df.select(average)

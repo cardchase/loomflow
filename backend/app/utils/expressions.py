@@ -15,7 +15,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import polars as pl
 
-from app.utils.dtypes import DATE_FORMATS, DATETIME_FORMATS, cast_expr, is_numeric, is_string, number_from_text, try_strptime
+from app.utils.dtypes import DATE_FORMATS, DATETIME_FORMATS, cast_expr, is_integer, is_numeric, is_string, number_from_text, try_strptime, wide
 
 
 class ExpressionError(ValueError):
@@ -133,7 +133,7 @@ class Compiler:
 
     def as_number(self, v: Value) -> pl.Expr:
         if is_numeric(v.dtype):
-            return v.expr
+            return wide(v.expr, v.dtype)
         if is_string(v.dtype):
             return number_from_text(v.expr.cast(pl.String).str.strip_chars())
         return v.expr.cast(pl.Float64, strict=False)
@@ -239,6 +239,12 @@ class Compiler:
                 raise ExpressionError(f"'{right.literal}' is not a date. Write dates as \"2024-01-31\".")
         elif is_date(rt) and is_string(lt):
             a, lt = self.as_datetime(left), pl.Datetime("us")
+        elif is_integer(lt) and right.is_literal and re.fullmatch(r"\s*[-+]?\d{1,18}\s*", str(right.literal)):
+            b = pl.lit(int(right.literal), dtype=pl.Int64)  # Long ids keep every digit.
+        elif is_string(lt) and is_integer(rt):
+            whole, number = a.cast(pl.String).str.strip_chars().cast(pl.Int64, strict=False), self.as_number(left)
+            test = {"=": "eq", "==": "eq", "!=": "ne", "<>": "ne", ">": "gt", "<": "lt", ">=": "ge", "<=": "le"}[op]
+            return self.typed(pl.when(whole.is_not_null()).then(getattr(whole, test)(b)).otherwise(getattr(number, test)(b)))
         elif is_numeric(lt) and is_string(rt):
             b = self.as_number(right)
             if right.is_literal and self.is_null_literal(b):
@@ -284,9 +290,19 @@ class Compiler:
                 step = pl.duration(days=right.expr)
                 left = self.typed(left.expr + step if op == "+" else left.expr - step)
             else:
-                a, b = self.as_number(left), self.as_number(right)
-                left = self.typed(a + b if op == "+" else a - b)
+                left = self.arithmetic(left, op, right)
         return left
+
+    def arithmetic(self, left: Value, op: str, right: Value) -> Value:
+        a, b = self.as_number(left), self.as_number(right)
+        if op == "*" and isinstance(left.dtype, pl.Decimal) and isinstance(right.dtype, pl.Decimal):
+            a = a.cast(pl.Float64)  # Decimals would round 0.01 * 0.05 to 0.00.
+        work = {"+": lambda: a + b, "-": lambda: a - b, "*": lambda: a * b}[op]
+        if not (is_integer(left.dtype) and is_integer(right.dtype)):
+            return self.typed(work())
+        # Whole numbers get room to spare. A result that does not fit is an error, never a wrong number.
+        a, b = a.cast(pl.Int128), b.cast(pl.Int128)
+        return self.typed(work().cast(pl.Int64))
 
     def multiplicative(self) -> Value:
         left = self.unary()
@@ -296,10 +312,12 @@ class Compiler:
             right = self.unary()
             a, b = self.as_number(left), self.as_number(right)
             if op == "*":
-                left = self.typed(a * b)
+                left = self.arithmetic(left, op, right)
             else:
                 # Dividing by zero gives null, not infinity.
                 safe = pl.when(b != 0).then(b)
+                if op == "/" and pl.Decimal in (left.dtype, right.dtype):
+                    a = a.cast(pl.Float64)  # Decimals would round the answer to as many places as the column has.
                 left = self.typed(a / safe if op == "/" else a % safe)
         return left
 
@@ -317,7 +335,7 @@ class Compiler:
         token = self.tok
         if token.kind == "NUMBER":
             self.i += 1
-            return lit(int(token.text) if token.text.isdigit() else float(token.text))
+            return lit(int(token.text) if token.text.isdigit() and int(token.text) < 2 ** 63 else float(token.text))
         if token.kind == "STRING":
             self.i += 1
             return lit(_unquote(token.text))

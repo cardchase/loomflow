@@ -1,7 +1,11 @@
 """Write a DataFrame to any supported file format. Every output tool goes through here."""
 import html
+import codecs
+import csv
+import io
 import os
 import re
+import uuid
 from typing import Any, Callable, Dict
 
 import polars as pl
@@ -50,7 +54,8 @@ def write_file(df: pl.DataFrame, path: str, fmt: str, mode: str = "overwrite", s
         df = concat_aligned([existing, df], log)
         append = False
 
-    tmp = f"{path}.loomflow-tmp{os.path.splitext(path)[1]}"
+    # Its own name, so a scheduled run and an open workflow can't write to each other's file.
+    tmp = f"{path}.{uuid.uuid4().hex[:8]}.loomflow-tmp{os.path.splitext(path)[1]}"
     try:
         if fmt == "excel":
             _write_excel(df, path, tmp, sheet, mode, log)
@@ -78,15 +83,72 @@ def _write_csv(df: pl.DataFrame, tmp: str, path: str) -> None:
     flatten_nested(df).write_csv(tmp, separator=_separator(path))
 
 
-def _append_csv(df: pl.DataFrame, path: str, log: Log) -> None:
-    from app.utils.readers import parse_delimited
+def _plain_binary(df: pl.DataFrame) -> pl.DataFrame:
+    """JSON has no type for raw bytes."""
+    return df.with_columns([pl.col(c).bin.encode("base64") for c, t in df.schema.items() if t == pl.Binary])
+
+
+def _for_avro(df: pl.DataFrame) -> pl.DataFrame:
+    """Avro files only know a few types."""
+    casts = []
+    for c, t in flatten_nested(df).schema.items():
+        if t.is_integer() and t not in (pl.Int32, pl.Int64):
+            casts.append(pl.col(c).cast(pl.Int64))
+        elif isinstance(t, pl.Datetime) and t.time_zone:
+            casts.append(pl.col(c).dt.convert_time_zone("UTC").dt.replace_time_zone(None))
+        elif t in (pl.Time, pl.Null) or isinstance(t, (pl.Categorical, pl.Enum)):
+            casts.append(pl.col(c).cast(pl.String))
+    return flatten_nested(df).with_columns(casts)
+
+
+def _encoding_of(path: str) -> str:
+    """The encoding to add to an existing file with, without a byte order mark."""
     with open(path, "rb") as handle:
-        first = handle.readline().decode("utf-8-sig", errors="replace")
-        handle.seek(0, os.SEEK_END)
-        needs_newline = handle.tell() > 0 and (handle.seek(-1, os.SEEK_END), handle.read(1))[1] != b"\n"
+        start = handle.read(2)
+        if start in (b"\xff\xfe", b"\xfe\xff"):
+            return "utf-16-le" if start == b"\xff\xfe" else "utf-16-be"
+        handle.seek(0)
+        decoder = codecs.getincrementaldecoder("utf-8")()
+        try:
+            while block := handle.read(1 << 20):
+                decoder.decode(block)
+            decoder.decode(b"", True)
+            return "utf-8"
+        except UnicodeDecodeError:
+            return "cp1252"
+
+
+def _append_bytes(path: str, new: bytes, line_end: bytes) -> None:
+    """Adds to a file. If that fails half way, for example on a full disk, the file is cut back to what it was."""
+    with open(path, "r+b") as handle:
+        size = handle.seek(0, os.SEEK_END)
+        if size:
+            handle.seek(max(0, size - len(line_end)))
+            if handle.read() != line_end:
+                new = line_end + new
+        try:
+            handle.write(new)
+            handle.flush()
+        except BaseException:
+            handle.truncate(size)
+            raise
+
+
+def _append_csv(df: pl.DataFrame, path: str, log: Log) -> None:
+    from app.utils.readers import _unique_names, sniff_delimiter
+    encoding = _encoding_of(path)
+    with open(path, encoding=encoding, errors="replace", newline="") as handle:
+        sample = handle.read(200_000).lstrip("\ufeff\r\n")
+    # New rows follow the separator and the encoding the file already has.
+    first = lambda s: next(csv.reader(io.StringIO(sample, newline=""), delimiter=s), [])
     sep = _separator(path)
-    header = parse_delimited(first + first, {"csvDelimiter": sep, "inferTypes": False})[0].columns if first.strip() else []
+    if len(first(sep)) < 2 and len(first(sniff_delimiter(sample))) >= 2:
+        sep = sniff_delimiter(sample)
+        log(f"The existing file is separated by {sep!r}, so the new rows are too.")
+    header = _unique_names(first(sep)) if sample.strip() else []
     df = flatten_nested(df)
+    if header and len({c.strip() for c in df.columns}) == df.width:
+        df = df.rename({c: c.strip() for c in df.columns})
     if header:
         extra = [c for c in df.columns if c not in header]
         if extra:
@@ -95,32 +157,51 @@ def _append_csv(df: pl.DataFrame, path: str, log: Log) -> None:
         if missing:
             log(f"The existing file also has {', '.join(missing)}. Those cells are left empty.")
         df = df.with_columns([pl.lit(None, dtype=pl.String).alias(c) for c in missing]).select(header)
-    with open(path, "ab") as handle:
-        if needs_newline:
-            handle.write(b"\n")
-        df.write_csv(handle, include_header=not header, separator=sep)
+    text = df.write_csv(include_header=not header, separator=sep)
+    try:
+        _append_bytes(path, text.encode(encoding), "\n".encode(encoding))
+    except UnicodeEncodeError as exc:
+        raise ValueError(f"Can't append: the existing file uses the older Windows-1252 encoding, which has no '{exc.object[exc.start]}'. "
+                         "Replace the file instead, so it is saved as UTF-8.")
 
 
 def _append_jsonl(df: pl.DataFrame, path: str) -> None:
-    with open(path, "rb") as handle:
-        handle.seek(0, os.SEEK_END)
-        needs_newline = handle.tell() > 0 and (handle.seek(-1, os.SEEK_END), handle.read(1))[1] != b"\n"
-    with open(path, "ab") as handle:
-        if needs_newline:
-            handle.write(b"\n")
-        df.write_ndjson(handle)
+    buffer = io.BytesIO()
+    _plain_binary(df).write_ndjson(buffer)
+    _append_bytes(path, buffer.getvalue(), b"\n")
+
+
+def _fit_excel(df: pl.DataFrame, log: Log) -> pl.DataFrame:
+    """Excel has no time zones, no dates before 1900 and at most 32,767 characters in a cell."""
+    casts = []
+    for c, t in df.schema.items():
+        e = pl.col(c)
+        if isinstance(t, pl.Datetime) and t.time_zone:
+            e = e.dt.replace_time_zone(None)
+            log(f"Excel has no time zones, so '{c}' holds the local time in {t.time_zone}.")
+        if (t == pl.Date or isinstance(t, pl.Datetime)) and df[c].null_count() < df.height and df[c].dt.year().min() < 1900:
+            e = cast_expr(e, pl.Date if t == pl.Date else pl.Datetime("us"), pl.String)
+            log(f"Excel has no dates before 1900, so '{c}' is saved as text.")
+        if t == pl.String:
+            if (df[c].str.len_chars().max() or 0) > 32_767:
+                log(f"Warning: an Excel cell holds at most 32,767 characters, so longer text in '{c}' was cut off. Use CSV or Parquet to keep all of it.")
+            e = e.str.replace_all(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "").str.head(32_767)
+        casts.append(e.alias(c))
+    return df.with_columns(casts)
 
 
 def _write_excel(df: pl.DataFrame, path: str, tmp: str, sheet: str, mode: str, log: Log) -> None:
     sheet = re.sub(r"[\[\]:*?/\\]", "_", str(sheet or "Sheet1"))[:31] or "Sheet1"
     if df.height > 1_048_575:
         raise ValueError(f"Excel holds at most 1,048,575 rows and this data has {df.height:,}. Use CSV or Parquet.")
-    df = flatten_nested(df)
+    lengths = {c: pl.col(c) for c, t in df.schema.items() if isinstance(t, pl.Duration)}
+    df = flatten_nested(df.with_columns([(e.dt.total_microseconds() / 86_400_000_000).alias(c) for c, e in lengths.items()]))  # Excel counts in days.
+    df = _fit_excel(df, log)
     df = df.with_columns([pl.when(pl.col(c).is_finite()).then(pl.col(c)).alias(c)
                           for c, t in df.schema.items() if t.is_float()])
     # Excel rounds numbers beyond 15 digits, so long ids are stored as text.
     df = df.with_columns([cast_expr(pl.col(c), t, pl.String).alias(c) for c, t in df.schema.items()
-                          if t.is_integer() and df.height and (df[c].max() or 0) >= 10 ** 15])
+                          if t.is_integer() and df.height and max(abs(df[c].max() or 0), abs(df[c].min() or 0)) >= 10 ** 15])
 
     if mode == "append" and os.path.exists(path):
         import shutil
@@ -141,6 +222,9 @@ def _write_excel(df: pl.DataFrame, path: str, tmp: str, sheet: str, mode: str, l
             ws.append(header)
         for row in df.iter_rows(named=True):
             ws.append([row.get(c) for c in header])
+            for cell in ws[ws.max_row] if any(isinstance(v, str) and v[:1] in ("=", "#") for v in row.values()) else ():
+                if isinstance(cell.value, str):
+                    cell.data_type = "s"  # Text that starts with = is still text. It must never run as a formula.
         book.save(tmp)
         log(f"Appended {df.height} rows to sheet '{sheet}'.")
         return
@@ -186,8 +270,8 @@ _WRITERS: Dict[str, Callable[[pl.DataFrame, str, str], Any]] = {
     "csv": _write_csv,
     "parquet": lambda df, tmp, path: df.write_parquet(tmp),
     "arrow": lambda df, tmp, path: df.write_ipc(tmp),
-    "json": lambda df, tmp, path: df.write_json(tmp),
-    "jsonl": lambda df, tmp, path: df.write_ndjson(tmp),
-    "avro": lambda df, tmp, path: flatten_nested(df).write_avro(tmp),
+    "json": lambda df, tmp, path: _plain_binary(df).write_json(tmp),
+    "jsonl": lambda df, tmp, path: _plain_binary(df).write_ndjson(tmp),
+    "avro": lambda df, tmp, path: _for_avro(df).write_avro(tmp),
     "html": _write_html,
 }
