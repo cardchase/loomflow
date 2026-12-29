@@ -34,7 +34,7 @@ Excel has limits that other formats do not. Dates before 1900 and whole numbers 
 
 **DB-In** runs a query and **DB-Out** writes a table. Enter the host, user and password, or a connection string such as `postgresql://user:password@host:5432/database`. The drivers for PostgreSQL, MySQL, SQL Server, Oracle and SQLite are included.
 
-DB-In accepts one query at a time and rejects statements that change data. On PostgreSQL, MySQL, Oracle and SQLite, the connection itself is read-only too. The check is a safeguard against mistakes, not a replacement for permissions, so use a database account that can only read.
+DB-In accepts one query at a time and rejects statements that change data. On PostgreSQL, MySQL and SQLite, the connection itself is read-only too. The check is a safeguard against mistakes, not a replacement for permissions, so use a database account that can only read.
 
 DB-Out can add rows, create a table, replace the rows, recreate the table, update matching rows, or update matching rows and add new ones. The last two need key columns. A write that fails or is stopped leaves the table as it was. PostgreSQL, SQL Server and SQLite write in one transaction. MySQL and Oracle cannot undo a dropped table, so **Drop the table and create it again** fills a new table there first, and replaces the old one only when every row is in.
 

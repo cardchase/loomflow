@@ -23,7 +23,7 @@ Notable changes to Loomflow, newest first.
 
 ### Security
 - Other websites can no longer open Loomflow's pages in a frame, or trigger its downloads and file windows.
-- DB-In refuses more kinds of queries that write, and its connection is now read-only on MySQL and Oracle too.
+- DB-In refuses more kinds of queries that write, and its connection is now read-only on MySQL too.
 - Saved workflows and backups are readable only by you on macOS and Linux.
 - Every change is tested against real databases, and the interface's packages are checked for known vulnerabilities.
 

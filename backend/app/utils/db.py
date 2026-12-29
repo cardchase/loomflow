@@ -172,7 +172,8 @@ def read_query(url: URL, query: str, log: Log = lambda m: None, tick: Callable[[
     engine = open_engine(url)
     try:
         with engine.connect() as conn:
-            if url.drivername.startswith(("postgresql", "oracle")):
+            # Not on Oracle: its read-only transactions refuse a table that was created or changed moments ago (ORA-01466).
+            if url.drivername.startswith("postgresql"):
                 conn.exec_driver_sql("SET TRANSACTION READ ONLY")
             elif url.drivername.startswith("mysql"):
                 conn.exec_driver_sql("SET SESSION TRANSACTION READ ONLY")
