@@ -1,4 +1,4 @@
-"""Writes docs/Nodes_Reference.md from the tools themselves. Run it after adding or changing a tool: python scripts/make_reference.py"""
+"""Writes docs/tool-reference.md from the tools themselves. Run it after adding or changing a tool: python scripts/make_reference.py"""
 import os
 import sys
 
@@ -32,7 +32,7 @@ def reference() -> str:
 
 
 if __name__ == "__main__":
-    path = os.path.join(BACKEND, "..", "docs", "Nodes_Reference.md")
+    path = os.path.join(BACKEND, "..", "docs", "tool-reference.md")
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(reference())
     print(f"Wrote {os.path.normpath(path)}")

@@ -1,84 +1,55 @@
-# Loomflow Developer Notes
+# Changelog
 
-## December 26, 2026 - Version 1.5.0 for Windows, macOS and Linux
-- An installer and a portable zip for Windows, a Mac app for Apple and Intel chips, and a `.deb` and an AppImage for Linux. They contain everything Loomflow needs, including Python.
-- The app starts the engine without a console window, opens the browser, and can be quit from the clock area, the menu bar or its window.
-- The app keeps your files and its `.env` in your own user folder, so updates leave them alone.
-- GitHub builds and tries every package for each pull request. Merging a new version to `main` publishes a release.
+Notable changes to Loomflow, newest first.
 
-## December 26, 2026 - Rebuild
-The engine, the server and the interface were rewritten and tested. Workflows saved with earlier versions still open and run.
+## Unreleased
 
-### New
-- 33 tools were added, many of them the everyday Alteryx tools that were missing, plus tools for data quality, statistics, prediction and forecasting. See `docs/Nodes_Reference.md`.
-- Connectors for Amazon S3 and Azure Blob Storage. The database and Google connectors were rewritten.
+### Documentation
+- New guides for getting started, everyday use, installation and deployment, configuration, connectors, security, troubleshooting and building tools.
+- A security policy, and templates for issues and pull requests.
+- Corrected: `PORT` and `HOST` have to be environment variables. They have no effect in a `.env` file.
+
+## 1.5.0 (26 December 2026)
+
+The engine, the server and the interface were rewritten. Workflows saved with earlier versions still open and run.
+
+### Added
+- Packages for Windows, macOS and Linux that contain everything Loomflow needs, including Python. The app opens the browser, and keeps your files in your own user folder so that updates leave them alone.
+- 33 tools, for a total of 69: everyday preparation tools, data quality, statistics, prediction and forecasting. See the [tool reference](docs/tool-reference.md).
+- Connectors for Amazon S3 and Azure Blob Storage.
 - Six example workflows with data.
-- Insights: how full each column is and how its values are spread.
+- Insights, which show how complete each column is and how its values are spread.
 - Schedules in your own time zone, and "Run now" in the background.
 - Joins on several columns, filters with several conditions, and 69 formula functions with suggestions while you type.
-- Undo and redo across every change, folding and switching off containers, a tool search, and a full dark theme.
+- Undo and redo for every change, containers that fold and switch off, a tool search and a full dark theme.
+- Automated tests for the tools, engine, connectors, server and interface. GitHub builds and tries every package, and publishes a release when a new version reaches `main`.
 
 ### Changed
+- The database and Google connectors were rewritten.
 - `run.sh` and `run.ps1` start one server on port 8000 that also serves the interface. Add `--dev` or `-Dev` for live reloading.
 - Cached results are only reused while the tool and everything before it are unchanged.
 - A tool after a failed one is skipped, rather than marked as failed.
-- The interface no longer loads fonts, charts or the code editor from other websites, so it works without internet.
-- Loomflow refuses requests that come from other websites.
+- The interface loads nothing from other websites, so it works without internet.
 
-### Tests
-- `backend/tests` covers the tools, engine, connectors and server. `frontend/e2e` covers the interface in a real browser.
+### Security
+- Requests that come from other websites are refused.
+- Formulas are no longer run as Python.
 
-## May 31, 2026 - Summary of Changes
-Today we implemented a significant number of architectural, backend, and UI/UX improvements to Loomflow. The primary focus was on extending the tool ecosystem and refining the canvas interaction model.
+## Earlier versions
 
-### 1. New Database Integrations
-- Created `Database Input` and `Database Output` nodes.
-- Integrated support for MySQL, PostgreSQL, and SQLite using `connectorx` and SQLAlchemy.
-- Implemented secure credential management and dynamic table reflection.
+These changes were made before the first packaged release.
 
-### 2. Global Cloud Authentication
-- Overhauled the `Google Sheets In` and `Google Sheets Out` tools.
-- Removed the requirement for users to specify JSON paths directly in every node.
-- Introduced a unified Global Cloud Credentials manager in the Top Toolbar (`ToolPalette.jsx`).
-- Users can now upload `Service Account JSON` or `OAuth 2.0 Client Secret` files once, which are securely stored and cached, authenticating all downstream Google Cloud nodes automatically.
-- Added credential purging capabilities for security.
+### August 2026
+- Run, stop, undo and redo moved to the canvas toolbar.
+- Formula and Filter gained several columns or conditions and checks while you type.
 
-### 3. Subprocess Execution Architecture
-- Radically refactored the Python execution engine (`python_code.py`).
-- Scripts are now launched in isolated background processes via `subprocess.run()`.
-- This fundamentally solves namespace contamination between node executions.
-- Unlocks pure, unrestricted access to the host machine's hardware, meaning users can now execute GPU-accelerated code (e.g., Nvidia RAPIDS `cudf`, `cuml`, PyTorch) without being constrained by the FastAPI server's thread pool.
+### June 2026
+- Folder Input and Dynamic Input read many files at once, with an optional reference schema.
+- Image Ingest processes a list of images.
+- A run, or a single tool, can be stopped.
 
-### 4. Canvas UI & ReactFlow Overhaul
-- Addressed a severe UX issue where drawing a selection box was accidentally highlighting incorrect tools (like the `Join` node) due to a display scaling bug stretching the box bounds.
-- Upgraded the ReactFlow configuration to `SelectionMode.Full`. Nodes are now only selected if the drag box completely engulfs them, mitigating the visual width bug.
-- Re-styled the "Multiple Tools Selected" configuration panel.
-- Added a real-time list of all currently selected tools.
-- Added a dropdown to surgically add unselected tools to the active selection group.
-- Added an 'X' button to instantly deselect individual tools from the group without needing to redraw the selection box.
-- Explained the visual red-wire behavior (which indicates execution failures `status === 'error'`, rather than selection).
-
-### 5. Housekeeping
-- Purged temporary testing files (`test.db`, `test_sheet.csv`) from the root directory to maintain repository cleanliness.
-- Updated documentation and `Nodes_Reference.md` to showcase the new GPU capabilities.
-
-## June 9, 2026 - Batch Processing & Folder Ingestion
-- Implemented `Folder Input` node to recursively scan local directories and output a DataFrame containing file metadata (FilePath, FileName, Extension, Size).
-- Implemented `Dynamic Input` node to iterate through a list of file paths (like those output by Folder Input) and dynamically read and merge standard data files (CSV, Excel) into a single Polars DataFrame. It uses `pl.concat(..., how="diagonal")` to handle heterogeneous schemas smoothly.
-  - **New Feature**: Added optional Reference Schema validation. If a `referenceFilePath` is provided, the node extracts its schema and compares all incoming batch files against it, logging detailed missing/extra column warnings. Added a "Strict (Align to Reference)" mode that pads missing columns with nulls and permanently drops extra columns to guarantee a 1:1 structural match to the reference template.
-- Upgraded `Image Ingest` node to natively support batch processing. When a DataFrame with a `FilePath` column (e.g. from `Folder Input`) is connected, it automatically iterates and processes all images instead of relying on the single-image configuration field.
-- Fixed a frontend UI bug where text inputs (like Custom Prompts) were not rendering in node configuration panels.
-
-## June 9, 2026 - Workflow Cancellation & Engine Stability
-- Implemented **Global Workflow Cancellation**: Users can now stop a running pipeline instantly. The execution engine (`engine.py`) has been upgraded to respect a `_global_cancel_flag` in the memory cache, aborting the topological sort loop gracefully without crashing the server.
-- Implemented **Per-Node Interactive Cancellation**: Added an interactive hover-state to the spinning loader on the ReactFlow canvas (`CustomNode.jsx`). Users can hover over any running node and click the red Stop square to send a targeted kill signal to just that node (`POST /api/cancel/{node_id}`).
-- Upgraded the `Image Ingest` tool to explicitly check `self.is_cancelled()` during its image batch loop, allowing it to safely abort mid-execution without waiting for 100+ images to finish processing. Downstream nodes naturally fail due to missing dependencies, while upstream cached data remains fully intact.
-- Resolved a critical threadpool deadlock issue where the development server would hang completely if auto-reloaded while a background execution thread was running an uncancellable loop.
-- Built a high-concurrency **OddsPortal Web Scraper** using Playwright Stealth. Mitigated React DOM race conditions with aggressive JS injection checks and 15s element wait tolerances. Guaranteed full data-scrape pipelines for betting odds using strict regex clamps.
-## August 3, 2026 - UI Redesign & Tool Updates
-- Redesigned the Canvas Top Toolbar UI: Moved execution actions (Run/Stop/Undo/Redo) to the inline top right panel for a cleaner workspace.
-- Upgraded the Formula Compute and Filter tools with robust multi-column logic and real-time expression validation.
-
-## August 3, 2026 - Sports Data Pipeline (WIP)
-- Built robust OddsPortal Upcoming & Historical Scrapers handling complex dynamic React DOM elements and async tabs.
-- Added a Predictor ML node specifically designed for predicting match outcomes with intelligent imputation.
+### May 2026
+- Database Input and Database Output for MySQL, PostgreSQL and SQLite.
+- One Google sign-in for all Google Sheets tools.
+- Python Code runs in a separate process.
+- Selecting several tools shows them in a list where they can be added or removed.

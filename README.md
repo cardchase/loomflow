@@ -1,141 +1,142 @@
 <div align="center">
-  <img src="frontend/public/assets/loomflow_icon.svg" width="80" alt="Loomflow logo">
 
-  # Loomflow
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+  <img src="docs/images/logo-light.svg" alt="Loomflow" height="60">
+</picture>
 
-  **Build data workflows by connecting tools on a canvas. Free, open source, and running on your own computer.**
+### Visual data preparation and analytics that runs on your own computers
 
-  [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-  [![Made with Polars](https://img.shields.io/badge/Engine-Polars-blue)](https://pola.rs/)
+Connect to files, databases and cloud storage. Clean, join, analyse and report on a visual canvas.<br>
+Open source, with no account, no subscription and no code required.
+
+[![Latest release](https://img.shields.io/github/v/release/cardchase/loomflow?label=release&color=2563eb)](https://github.com/cardchase/loomflow/releases/latest)
+[![Packages](https://github.com/cardchase/loomflow/actions/workflows/packages.yml/badge.svg?branch=main)](https://github.com/cardchase/loomflow/actions/workflows/packages.yml)
+![Windows, macOS and Linux](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-475569)
+[![MIT License](https://img.shields.io/badge/license-MIT-475569)](LICENSE)
+
+[**Download**](https://github.com/cardchase/loomflow/releases/latest) &nbsp;·&nbsp; [**Documentation**](docs/README.md) &nbsp;·&nbsp; [**Tool reference**](docs/tool-reference.md) &nbsp;·&nbsp; [**Security**](docs/security.md) &nbsp;·&nbsp; [**Website**](https://loomflow.dev)
+
 </div>
 
-![A sales report in Loomflow: orders and customers are joined, totalled and drawn as a chart](docs/screenshot.png)
+![A sales report in Loomflow: orders and customers are joined, totalled by region and drawn as a chart](docs/screenshot.png)
 
-Loomflow is inspired by Alteryx. Drag in a file, a database table or a cloud bucket, clean it, join it, analyse it, and save or chart the result. You can see the rows at every step, and no code is needed. When you do want code, there is a Python tool.
+## Overview
 
-## Get Loomflow
+Loomflow is a desktop and self-hosted platform for data preparation, analysis and reporting. Analysts build a workflow by placing tools on a canvas and connecting them. Every step shows its rows, so the logic can be followed, checked and handed over without reading code.
 
-Download it from [the latest release](https://github.com/cardchase/loomflow/releases/latest). Nothing else has to be installed.
+It is designed for teams that want the visual way of working known from products such as Alteryx, while keeping their data on their own machines and their workflows in an open format.
 
-| Computer | Download | First start |
-| --- | --- | --- |
-| Windows 10 or 11 | `…-Windows-Setup.exe`, or `…-Windows-Portable.zip` to use it without installing | If Windows says "Windows protected your PC", choose **More info**, then **Run anyway** |
-| Mac with an Apple chip, macOS 14 or newer | `…-Mac-Apple-Silicon.dmg` | Drag Loomflow to Applications and open it. When macOS refuses, go to **System Settings > Privacy & Security** and choose **Open Anyway** |
-| Mac with an Intel chip, macOS 13 or newer | `…-Mac-Intel.dmg` | As above |
-| Ubuntu, Debian and relatives | `…-Linux-amd64.deb` | `sudo apt install ./Loomflow-…-Linux-amd64.deb`, then open Loomflow from the menu |
-| Other 64-bit Linux | `…-Linux-x86_64.AppImage` | `chmod +x` the file, then open it |
+| Benefit | What it means |
+| --- | --- |
+| **Data stays with you** | Workflows run on the computer where Loomflow is installed. Data leaves it only when a workflow uses an outside service that you set up. |
+| **Work that can be reviewed** | A workflow is a readable JSON file. It can be versioned, compared and shared like any other document. |
+| **Quality built in** | Validate rows against rules, find outliers, match misspelt names and mask personal data before results are shared. |
+| **From preparation to prediction** | Statistics, forecasting and machine learning are tools on the same canvas, with accuracy measured on data the model has not seen. |
+| **Repeatable** | Run saved workflows by the hour, day, week or month, with a history and a log for each run. |
+| **Open to extension** | Run Python inside a workflow, or add a tool of your own with a single Python file. |
 
-Windows and macOS warn you because the downloads are not signed with a paid certificate.
+## Capabilities
 
-Loomflow opens in your browser. While it runs you find it next to the clock on Windows, in the menu bar on a Mac, and in a small window on Linux. From there you can open your files, read the log or quit. On a Linux server, `loomflow --background` runs it without a window.
+Loomflow includes **69 tools** and **69 formula functions**, all described in the [tool reference](docs/tool-reference.md).
 
-Your files are in `%LOCALAPPDATA%\Loomflow` on Windows, `~/Library/Application Support/Loomflow` on a Mac and `~/.local/share/loomflow` on Linux. Updating or removing Loomflow leaves them alone.
+| Area | What is included |
+| --- | --- |
+| **Files** | CSV, Excel, Parquet, JSON, XML, Avro, Arrow, PDF, Word and text, one at a time or a whole folder |
+| **Databases** | PostgreSQL, MySQL, Microsoft SQL Server, Oracle and SQLite, for reading and writing |
+| **Cloud** | Amazon S3 and compatible storage, Azure Blob Storage, Google Cloud Storage, Google Sheets |
+| **Preparation** | Filter, Select, Formula, Sort, Unique, Cleanse, Fill Missing Values, Rank, Multi-Row Formula and more |
+| **Combine and reshape** | Join, Union, Append Fields, Find Replace, Summarize, Pivot, Unpivot, Transpose, Running Total |
+| **Data quality** | Validate Data, Find Outliers, Fuzzy Match, Mask Personal Data |
+| **Statistics** | Data Profiler, Frequency Table, Correlation, Hypothesis Test |
+| **Data science** | Split Train / Test, Predict, Measure Accuracy, Find Groups, Forecast |
+| **Reporting** | 15 chart types and a report builder, saved as web pages |
+| **Automation and code** | Schedules, Web API, Python Code |
+| **AI, optional** | Google Gemini for text and images, and an assistant that answers questions about a workflow |
 
-## Start from the source
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/data-quality.png" alt="Contacts are cleaned, checked against four rules and masked"><br><b>Data quality.</b> Rows that break a rule come out separately, with the reason.</td>
+    <td width="50%"><img src="docs/images/forecast.png" alt="Five years of monthly sales with a forecast for the next year"><br><b>Forecasting.</b> Project a series forward and see how accurate the method has been.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/prediction.png" alt="A model predicts exam scores from study habits"><br><b>Prediction.</b> Train a model, measure it and see which columns matter most.</td>
+    <td><img src="docs/images/statistics.png" alt="A chi-square test compares two versions of a web page"><br><b>Statistics.</b> Run a test and read the answer in plain words.</td>
+  </tr>
+</table>
+
+These are four of the six example workflows that come with Loomflow.
+
+## Installation
+
+Download the [latest release](https://github.com/cardchase/loomflow/releases/latest). The packages contain everything Loomflow needs.
+
+| Platform | Package |
+| --- | --- |
+| Windows 10 (1809 or newer) or 11, 64-bit | `Windows-Setup.exe`, or `Windows-Portable.zip` to run it without installing |
+| macOS 14 or newer, Apple silicon | `Mac-Apple-Silicon.dmg` |
+| macOS 13 or newer, Intel | `Mac-Intel.dmg` |
+| Ubuntu, Debian and relatives, 64-bit | `Linux-amd64.deb` |
+| Other 64-bit Linux | `Linux-x86_64.AppImage` |
+
+On Windows, the installer needs no administrator rights and can be deployed silently.
+
+> [!NOTE]
+> The packages are not code-signed yet, so Windows and macOS show a warning the first time. The [installation guide](docs/installation.md) explains how to continue and how to verify a download with its SHA-256 checksum.
+
+<a name="start-from-the-source"></a>
+
+### Run from source
 
 You need [Python 3.11 or newer](https://www.python.org/downloads/) and [Node.js 22 or newer](https://nodejs.org/).
 
-**Windows (PowerShell)**
-
-```powershell
-git clone https://github.com/cardchase/loomflow.git
-cd loomflow
-.\run.ps1
-```
-
-If Windows says that running scripts is disabled, use `powershell -ExecutionPolicy Bypass -File .\run.ps1`.
-
-**macOS and Linux**
-
 ```bash
 git clone https://github.com/cardchase/loomflow.git
 cd loomflow
-./run.sh
 ```
 
-The first start installs everything, which takes a minute or more. Loomflow then opens at http://localhost:8000. Pick one of the examples on the empty canvas to see it work.
+Then run `.\run.ps1` in PowerShell on Windows, or `./run.sh` on macOS and Linux.
 
-## What it can do
+The first start installs the dependencies. Loomflow then opens at `http://localhost:8000`.
 
-| Group | Tools |
-| --- | --- |
-| In and out | Files (CSV, Excel, Parquet, JSON, XML, PDF, Word and more), text, folders, PostgreSQL, MySQL, SQL Server, Oracle, SQLite |
-| Preparation | Filter, Select, Formula, Sort, Unique, Cleanse, Fill Missing Values, Sample, Rank, Tile, Multi-Row and Multi-Field Formula, Generate Rows and more |
-| Join | Join, Union, Append Fields, Find Replace |
-| Parse | Text to Columns, Regex, Date Time, JSON |
-| Transform | Summarize, Pivot, Unpivot, Transpose, Running Total, Weighted Average, Count Records |
-| Data quality | Validate Data, Find Outliers, Fuzzy Match, Mask Personal Data |
-| Statistics | Field Info, Data Profiler, Frequency Table, Correlation, Hypothesis Test |
-| Data science | Split Train / Test, Predict, Measure Accuracy, Find Groups, Forecast |
-| Reporting | 15 kinds of chart, Report Builder |
-| Cloud | Amazon S3 (and MinIO, Cloudflare R2), Azure Blob Storage, Google Cloud Storage, Google Sheets |
-| AI and code | Gemini AI, Image Ingest, LLM Chunker, Web API, Python Code |
+## First workflow
 
-Every tool and formula function is described in the [tool reference](docs/Nodes_Reference.md).
+1. Open Loomflow and choose **Sales report** on the empty canvas.
+2. Select **Run**, or press `Ctrl Enter`.
+3. Select any tool to see its settings on the right and its rows below the canvas.
 
-- **Insights** shows how full each column is and how its values are spread, without adding a tool.
-- **Schedules** run a saved workflow every hour, day, week or month while Loomflow is running.
-- **Cache & run** keeps the result of a slow step until something before it changes.
-- **Containers** group tools. Switch one off to skip its tools, or fold it to save space.
-- **Undo, tabs, dark mode, automatic backups**, and workflow files you can share.
+The [getting started guide](docs/getting-started.md) then builds a workflow from an empty canvas.
 
-### Shortcuts
+## Security and data handling
 
-| Keys | What they do |
-| --- | --- |
-| `Ctrl Enter` | Run |
-| `Ctrl S`, `Ctrl O` | Save to Loomflow, open |
-| `Ctrl Z`, `Ctrl Y` | Undo, redo |
-| `Ctrl C`, `Ctrl X`, `Ctrl V`, `Ctrl A` | Copy, cut, paste, select all |
-| `Ctrl G` | Put the selected tools in a container |
-| `/` | Find a tool |
+- **Local by default.** Loomflow accepts connections only from the computer it runs on, and refuses requests made by other websites.
+- **No telemetry.** Loomflow does not collect or send usage data.
+- **Credentials.** Passwords and keys can be read from environment variables, so they never have to be stored in a workflow.
+- **Trust boundary.** Loomflow has no user accounts of its own, and the Python tool runs with the rights of the person who started it. Do not expose Loomflow to a network you do not trust.
 
-On a Mac, use `Cmd` instead of `Ctrl`.
+Read [Security and data handling](docs/security.md) before you roll Loomflow out to a team. To report a vulnerability, see the [security policy](SECURITY.md).
 
-## Your data and passwords
+## Project status
 
-- Your data stays on the computer that runs Loomflow, unless a workflow sends it somewhere, for example to a database, a bucket or Gemini.
-- Passwords and keys you type into a tool are part of the workflow. When you save, Loomflow asks whether to include them. To keep them out altogether, type `env:MY_PASSWORD` and set an environment variable called `MY_PASSWORD`.
-- Loomflow has no sign-in of its own, and the Python tool can run any code. It only accepts connections from your own computer. Don't open it to a network you don't trust.
+Version 1.5.0 is the current release. Each change to the application is tested automatically on Windows, and its packages are built, installed and tried on Windows, macOS and Linux.
 
-## Settings
+The database connectors have been tested against real servers. The Amazon S3, Azure, Google and Gemini connectors have been tested against emulators or simulated replies, and **not yet with live accounts**. The [connector guide](docs/connectors.md#test-status) lists the status of each one. Please test a connector with your own environment before you rely on it.
 
-Set these as environment variables, or in a file called `backend/.env`. For the installed app, put the `.env` file in the folder with your files. `PORT` has to be an environment variable there.
+## Documentation
 
-| Name | What it does | Usual value |
+| Use Loomflow | Run Loomflow | Extend Loomflow |
 | --- | --- | --- |
-| `PORT` | The port to use | `8000` |
-| `HOST` | The address to listen on | `127.0.0.1` |
-| `LOOMFLOW_ALLOWED_HOSTS` | Extra host names people may use to reach it, separated by commas | none |
-| `LOOMFLOW_DATA_DIR` | Where uploads, results, saved workflows and schedules are kept. Has to be an environment variable for the installed app | `backend`, or the folder named above |
-| `GEMINI_API_KEY` | For the AI assistant and the Gemini tools | none |
+| [Getting started](docs/getting-started.md) | [Installation and deployment](docs/installation.md) | [Building tools](docs/building-tools.md) |
+| [User guide](docs/user-guide.md) | [Configuration](docs/configuration.md) | [Architecture](docs/architecture.md) |
+| [Connectors](docs/connectors.md) | [Security and data handling](docs/security.md) | [Contributing](CONTRIBUTING.md) |
+| [Tool reference](docs/tool-reference.md) | [Troubleshooting](docs/troubleshooting.md) | [Changelog](CHANGELOG.md) |
 
-Reading images with a model on your own graphics card needs extra packages: `pip install -r backend/requirements-local-ai.txt`. Reading Microsoft Access files needs Windows and Microsoft's Access driver.
+## Support and contributing
 
-## Working on the code
-
-`./run.sh --dev` (or `.\run.ps1 -Dev`) starts Loomflow with live reloading at http://localhost:5173.
-
-A new tool is one Python file. Its settings panel is made from the tool's description, so no interface code is needed. See [CONTRIBUTING.md](CONTRIBUTING.md) and [how Loomflow works](docs/loomflow_technical_overview.md).
-
-```bash
-# Engine tests
-cd backend && pip install -r requirements-dev.txt && pytest -n 4
-
-# Database and cloud tests, against real services in Docker
-docker compose -f tests/services.compose.yml up -d --wait
-LOOMFLOW_TEST_SERVICES=1 pytest tests/test_connectors.py
-
-# Browser tests
-cd frontend && npx playwright install chromium && npm run e2e
-```
-
-The installers are described in [packaging](packaging/README.md).
-
-## Where it is heading
-
-The [roadmap](https://github.com/cardchase/loomflow/issues/17) covers an assistant that builds workflows with AI models on your own computer, so data never has to leave it. Contributions are welcome.
+Questions, problems and ideas are welcome in [GitHub issues](https://github.com/cardchase/loomflow/issues). To contribute code, start with the [contributing guide](CONTRIBUTING.md). Planned work is described in the [roadmap](https://github.com/cardchase/loomflow/issues/17).
 
 ## License
 
-[MIT](LICENSE)
+Loomflow is released under the [MIT License](LICENSE), which permits commercial use.
+
+<sub>Alteryx is a trademark of Alteryx, Inc. Loomflow is an independent project and is not affiliated with or endorsed by Alteryx, Inc.</sub>

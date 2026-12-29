@@ -1,4 +1,6 @@
-# Packages
+# Packaging
+
+How the Windows, macOS and Linux packages are built and released. To install Loomflow, see the [installation guide](../docs/installation.md).
 
 | File | What it does |
 | --- | --- |

@@ -1,0 +1,48 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove passwords, keys and personal data from everything you add here.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include the error message, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the example "Sales report"
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Loomflow version
+      placeholder: 1.5.0, or the commit when run from source
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Operating system
+      options: [Windows, macOS with Apple silicon, macOS with Intel, Linux]
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Tool or connector
+      placeholder: For example DB-In with PostgreSQL 16
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: From the Log tab, or loomflow.log in the data folder.
+      render: text

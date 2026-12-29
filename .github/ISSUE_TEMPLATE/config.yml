@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://github.com/cardchase/loomflow/blob/main/docs/README.md
+    about: Guides for using, running and extending Loomflow.
+  - name: Security problem
+    url: https://github.com/cardchase/loomflow/blob/main/SECURITY.md
+    about: Please read how to report a vulnerability before you open an issue.

@@ -35,7 +35,7 @@ class BaseNode:
     One tool on the canvas. A tool declares itself in MANIFEST:
 
     id, name, category, icon, description   shown in the palette
-    ui_schema     fields of the settings panel, see docs/BUILDING_TOOLS.md
+    ui_schema     fields of the settings panel, see docs/building-tools.md
     inputs        anchors on the left. Defaults to one called "input", [] for none.
                   {"optional": True} runs without a wire, {"multiple": True} gets a list of frames.
     outputs       anchors on the right. Defaults to one called "output", [] for none.

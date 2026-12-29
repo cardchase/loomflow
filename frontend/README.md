@@ -1,5 +1,7 @@
 # Loomflow interface
 
+The browser interface of Loomflow. See the [architecture guide](../docs/architecture.md) for how it works with the engine.
+
 React, React Flow, Zustand and Vite.
 
 | Where | What |
