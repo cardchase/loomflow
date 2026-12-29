@@ -1,4 +1,5 @@
 import logging
+import mimetypes
 import os
 from contextlib import asynccontextmanager
 from urllib.parse import urlparse
@@ -65,12 +66,34 @@ DEV_PORTS = (3000, 5173, 5174)
 ORIGINS = [f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in DEV_PORTS]
 
 
+# Some Windows computers have other types for these in their settings, and browsers then refuse to use the files.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
+
+HEADERS = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'self'", "Referrer-Policy": "same-origin"}
+
+
+def _from_elsewhere(request: Request) -> bool:
+    """True for a request that another website makes this browser send."""
+    origin = request.headers.get("origin")
+    if origin:
+        return origin not in ORIGINS and urlparse(origin).netloc != request.headers.get("host")
+    # Links, images and scripts carry no origin, but browsers say where they come from.
+    if request.headers.get("sec-fetch-site") not in ("cross-site", "same-site") or not request.url.path.startswith("/api/"):
+        return False
+    page = urlparse(request.headers.get("referer", ""))
+    # Charts load Plotly from inside a sealed frame, which counts as another site.
+    return request.url.path != "/api/assets/plotly.min.js" and f"{page.scheme}://{page.netloc}" not in ORIGINS
+
+
 @app.middleware("http")
 async def same_site_only(request: Request, call_next):
-    origin = request.headers.get("origin")
-    if origin and origin not in ORIGINS and urlparse(origin).netloc != request.headers.get("host"):
+    if _from_elsewhere(request):
         return JSONResponse({"detail": "Requests from other websites are not allowed."}, 403)
-    return await call_next(request)
+    reply = await call_next(request)
+    for name, value in HEADERS.items():
+        reply.headers.setdefault(name, value)
+    return reply
 
 
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["*"], allow_headers=["*"])

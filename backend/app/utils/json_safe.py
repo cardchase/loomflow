@@ -19,7 +19,9 @@ def json_safe(value: Any) -> Any:
     if isinstance(value, float):
         return value if math.isfinite(value) else None
     if isinstance(value, decimal.Decimal):
-        return float(value) if value.is_finite() else None
+        if not value.is_finite():
+            return None
+        return float(value) if len(value.normalize().as_tuple().digits) <= 15 else str(value)
     if isinstance(value, dt.datetime):
         return value.isoformat(sep=" ")
     if isinstance(value, (dt.date, dt.time)):

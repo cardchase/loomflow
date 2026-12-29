@@ -3,7 +3,7 @@ from typing import Any, Dict
 import polars as pl
 
 from app.tools.base import BaseNode, ConfigurationError
-from app.utils.dtypes import is_numeric
+from app.utils.dtypes import exact, is_numeric
 
 MAX_COLUMNS = 2000
 
@@ -41,7 +41,8 @@ class PivotNode(BaseNode):
 
         value = pl.col("__value")
         agg = {"concat": value.cast(pl.String).drop_nulls().str.join(", "), "count": value.count(), "first": value.first(ignore_nulls=False),
-               "last": value.last(ignore_nulls=False)}.get(method) if method in ("concat", "count", "first", "last") else getattr(value, method)()
+               "last": value.last(ignore_nulls=False)}.get(method) if method in ("concat", "count", "first", "last") else \
+            exact(value, df.schema[values], lambda v: v.sum()) if method == "sum" else getattr(value, method)()
         headers = pl.col(header).cast(pl.String).fill_null("null").alias("__header")
         keys = index or ["__all"]
         work = df.select([pl.col(c) for c in index] + ([] if index else [pl.lit(1).alias("__all")]) + [headers, pl.col(values).alias("__value")])

@@ -103,6 +103,11 @@ def decode_text(raw: bytes, encoding: Any = "auto", log: Log = lambda m: None) -
         raise ValueError(f"Unknown text encoding '{encoding}'.")
 
 
+def _lines(text: str) -> List[str]:
+    """Lines end where the file says so. splitlines() also breaks on rare characters that can be inside a value."""
+    return text.replace("\r\n", "\n").split("\n") if "\n" in text else text.split("\r")
+
+
 def sniff_delimiter(sample: str) -> str:
     """The separator that gives the most columns consistently across the first lines."""
     lines = [line for line in sample.splitlines()[:30] if line.strip()]
@@ -160,7 +165,7 @@ def parse_delimited(text: str, options: Dict[str, Any], log: Log = lambda m: Non
     header = options.get("csvHeader", True) is not False
     skip = int(options.get("csvSkipRows") or 0)
     if skip:
-        text = "\n".join(text.splitlines()[skip:])
+        text = "\n".join(_lines(text)[skip:])
     text = text.lstrip("\r\n")
     if not text.strip():
         log("The file is empty.")
@@ -341,7 +346,7 @@ def _read_json(path: str, options: Dict[str, Any], log: Log) -> pl.DataFrame:
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
-        lines = [line for line in text.splitlines() if line.strip()]
+        lines = [line for line in _lines(text) if line.strip()]
         try:
             data = [json.loads(line) for line in lines]
         except json.JSONDecodeError:
@@ -352,7 +357,7 @@ def _read_json(path: str, options: Dict[str, Any], log: Log) -> pl.DataFrame:
 
 def _read_jsonl(path: str, options: Dict[str, Any], log: Log) -> pl.DataFrame:
     records = []
-    for n, line in enumerate(decode_text(_open_bytes(path), "auto", log).splitlines(), 1):
+    for n, line in enumerate(_lines(decode_text(_open_bytes(path), "auto", log)), 1):
         if line.strip():
             try:
                 records.append(json.loads(line))

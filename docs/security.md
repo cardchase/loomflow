@@ -29,7 +29,7 @@ Settings can contain sensitive text too, such as a filter value, a query or rows
 
 ## Network access
 
-Loomflow listens on `127.0.0.1`, so other computers cannot reach it. It also checks the host name and origin of each request, so a website open in the same browser cannot control it.
+Loomflow listens on `127.0.0.1`, so other computers cannot reach it. It also checks the host name and origin of each request, so a website open in the same browser cannot control it, read from it or show it inside its own page.
 
 **Anyone who can reach Loomflow has full access to it.** That includes reading and writing files, opening saved workflows and running Python with the rights of the account that runs Loomflow.
 
@@ -50,6 +50,7 @@ If you type a password into a tool instead:
 
 - Loomflow asks whether to include it each time you save. If you include it, it is saved as plain text.
 - It is also part of the automatic backups in `.autosaves` and of the open tabs that the browser remembers.
+- On macOS and Linux, saved workflows and backups are readable only by the account that runs Loomflow. This applies to files saved by versions after 1.5.0.
 
 Loomflow recognises secrets by the setting they are in. A key typed somewhere else, such as in the **Headers** of Web API, in a query or in a script, is treated as ordinary text and is saved without a question. For Web API, use **Sign In With** instead.
 

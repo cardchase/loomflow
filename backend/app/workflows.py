@@ -1,6 +1,7 @@
 """Workflows saved on the server, and the bundled examples."""
 import json
 import os
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
@@ -56,10 +57,15 @@ def load(workflow_id: str, example: bool = False) -> Dict[str, Any]:
 def _write(path: str, data: Dict[str, Any]) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     # Written next to the file and swapped in, so a crash can't leave half a workflow.
-    temporary = f"{path}.tmp"
-    with open(temporary, "w", encoding="utf-8") as handle:
-        json.dump(data, handle, ensure_ascii=False)
-    os.replace(temporary, path)
+    # It can hold passwords, so only the person running Loomflow may read it.
+    temporary = f"{path}.{uuid.uuid4().hex[:8]}.tmp"
+    try:
+        with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.remove(temporary)
 
 
 def save(name: str, data: Dict[str, Any]) -> str:

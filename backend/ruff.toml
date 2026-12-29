@@ -1,0 +1,5 @@
+# Real mistakes only. How the code looks is not checked.
+target-version = "py311"
+
+[lint]
+select = ["E9", "F", "B006", "B017", "B018", "B020", "B026"]

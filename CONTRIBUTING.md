@@ -55,7 +55,7 @@ npm run e2e
 # Databases and cloud storage, against services in Docker
 cd backend
 docker compose -f tests/services.compose.yml up -d --wait
-LOOMFLOW_TEST_SERVICES=1 pytest tests/test_connectors.py
+LOOMFLOW_TEST_SERVICES=1 pytest tests/test_connectors.py tests/test_database_safety.py
 ```
 
 ## Pull requests
@@ -66,7 +66,7 @@ LOOMFLOW_TEST_SERVICES=1 pytest tests/test_connectors.py
 4. Add a line to the [changelog](CHANGELOG.md) for anything a user would notice.
 5. Explain what changed, why, and how you tested it.
 
-GitHub builds and tests the packages for changes to the application. Those checks have to pass.
+GitHub checks the code, runs every test, including those against databases, and builds the packages for changes to the application. Those checks have to pass.
 
 AI coding assistants are welcome. You are responsible for the result, so read, run and test it before you submit it. [RULES.md](RULES.md) has instructions you can give to an assistant.
 
