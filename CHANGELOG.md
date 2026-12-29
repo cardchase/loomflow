@@ -4,6 +4,9 @@ Notable changes to Loomflow, newest first.
 
 ## Unreleased
 
+### Added
+- The tool panel can be hidden and shown again, with the buttons in the panel and the top bar or `Ctrl B`. Loomflow remembers the choice.
+
 ### Documentation
 - New guides for getting started, everyday use, installation and deployment, configuration, connectors, security, troubleshooting and building tools.
 - A security policy, and templates for issues and pull requests.

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Box, ChevronDown, Search, Star, StickyNote, X } from 'lucide-react'
+import { Box, ChevronDown, PanelLeftClose, Search, Star, StickyNote, X } from 'lucide-react'
 import { cx } from '../lib/cx'
 import { CATEGORIES, iconFor } from '../lib/icons'
 import { useStore } from '../store'
@@ -22,6 +22,7 @@ export function Palette() {
   const list = useStore((s) => s.toolList)
   const favorites = useStore((s) => s.favorites)
   const engine = useStore((s) => s.engine)
+  const showTools = useStore((s) => s.settings.showTools)
   const [text, setText] = useState('')
   const [closed, setClosed] = useState({})
   const input = useRef(null)
@@ -41,18 +42,28 @@ export function Palette() {
       }).filter((x) => x.score).sort((a, b) => b.score - a.score).map((x) => x.t)
     : null
 
+  // This button goes away with the panel, so the focus moves to the one that brings it back.
+  const hide = () => {
+    useStore.getState().toggleTools()
+    document.getElementById('tools-toggle')?.focus()
+  }
+
+  // The panel stays loaded while it is hidden, so the search and the folded groups are kept.
   return (
-    <aside className="palette" aria-label="Tools">
-      <div className="search">
-        <Search size={15} aria-hidden />
-        <input
-          ref={input} id="tool-search" type="text" placeholder="Find a tool" aria-label="Find a tool" title="Find a tool ( / )" value={text} onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') { setText(''); e.target.blur() }
-            if (e.key === 'Enter' && found?.length) { useStore.getState().addNext(found[0].id); setText('') }
-          }}
-        />
-        {text && <IconButton icon={X} size={13} title="Clear" onClick={() => { setText(''); input.current.focus() }} />}
+    <aside className="palette" aria-label="Tools" hidden={!showTools}>
+      <div className="palette-head">
+        <div className="search">
+          <Search size={15} aria-hidden />
+          <input
+            ref={input} id="tool-search" type="text" placeholder="Find a tool" aria-label="Find a tool" title="Find a tool ( / )" value={text} onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') { setText(''); e.target.blur() }
+              if (e.key === 'Enter' && found?.length) { useStore.getState().addNext(found[0].id); setText('') }
+            }}
+          />
+          {text && <IconButton icon={X} size={13} title="Clear" onClick={() => { setText(''); input.current.focus() }} />}
+        </div>
+        <IconButton icon={PanelLeftClose} title="Hide the tools (Ctrl+B)" onClick={hide} />
       </div>
       <div className="palette-scroll">
         {engine !== 'ready' && <p className="muted pad">{engine === 'loading' ? 'Loading tools…' : 'Tools appear here once the engine is running.'}</p>}
