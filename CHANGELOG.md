@@ -7,6 +7,7 @@ Notable changes to Loomflow, newest first.
 ### Documentation
 - New guides for getting started, everyday use, installation and deployment, configuration, connectors, security, troubleshooting and building tools.
 - A security policy, and templates for issues and pull requests.
+- A new website at loomflow.dev, without the earlier speed comparison and without scripts or fonts from other websites.
 - Corrected: `PORT` and `HOST` have to be environment variables. They have no effect in a `.env` file.
 
 ## 1.5.0 (26 December 2026)
