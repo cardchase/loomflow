@@ -25,6 +25,6 @@ To install on many Windows computers without questions, use `Loomflow-<version>-
 2. Update `release-notes.md` and `CHANGELOG.md`.
 3. Merge to `main`.
 
-GitHub sees that this version has no release yet. It runs the tests, builds every package, tries it, and publishes the release with a tag such as `v1.5.0`. Nothing is published if any of that fails.
+GitHub sees that this version has no release yet. It runs the tests, builds every package, tries it, and publishes the release with a tag such as `v1.5.1`. Nothing is published if any of that fails.
 
 The packages are not signed with paid certificates from Microsoft's or Apple's programs, so Windows and macOS warn about an unknown developer.

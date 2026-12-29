@@ -1,6 +1,6 @@
 # Loomflow documentation
 
-This documentation describes Loomflow 1.5.0.
+This documentation describes Loomflow 1.5.1.
 
 ## Use Loomflow
 

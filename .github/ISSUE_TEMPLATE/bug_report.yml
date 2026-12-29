@@ -25,7 +25,7 @@ body:
     id: version
     attributes:
       label: Loomflow version
-      placeholder: 1.5.0, or the commit when run from source
+      placeholder: 1.5.1, or the commit when run from source
     validations:
       required: true
   - type: dropdown
