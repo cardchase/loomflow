@@ -1,27 +1,28 @@
-# Loomflow AI Agent Rules and Design Patterns
+# Instructions for AI coding assistants
 
-When assisting with Loomflow, please strictly adhere to the following design patterns and platform rules:
+Give this file to an assistant that works on Loomflow. People should start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## 1. Platform Philosophy
-Loomflow is modeled after enterprise data engineering tools (like Alteryx). It features a visual DAG (Directed Acyclic Graph) canvas where nodes represent data operations (inputs, transforms, filters, joins, outputs).
+## Engine
 
-## 2. Core Features
-- **1-to-N Branching:** Output from any single node port can be routed to multiple downstream nodes simultaneously. This is fully supported natively by the frontend (React Flow) and backend (Polars immutable DataFrames).
-- **Node Caching (Smart Execution):**
-  - Users can manually "Cache" a node via the `[Cache & Run Node]` button in the top Tool Palette or the Database icon in the Config Window.
-  - When a node is cached, the backend explicitly performs DAG Pruning using backward traversal. 
-  - Any upstream nodes that *only* feed into the cached node will NOT be executed, bypassing heavy disk reads or network calls.
-- **Multi-Tabbed Workspaces:** 
-  - The React frontend utilizes a tabbed interface, storing independent React Flow instances in an array. Features interacting with the canvas must operate exclusively on the currently `activeTab` to ensure isolated state execution.
+- Use Polars for tables. Return a new table instead of changing the incoming one.
+- One tool is one file in `backend/app/tools`, with a class based on `BaseNode`. Follow [docs/building-tools.md](docs/building-tools.md).
+- Read settings with the helpers in `BaseNode`, such as `text`, `number`, `columns` and `secret`.
+- Raise `ConfigurationError` with a message that tells the person what to do.
+- Keep the behaviour in `engine.py` that skips the tools before a cached result, and that keeps other branches running after a failure.
+- Never run formulas as Python. `utils/expressions.py` turns them into Polars expressions.
+- Never write passwords or keys to a log or an error message.
+- Do not change the `id` of a tool or the `field` of a setting. Saved workflows use them.
 
-## 3. UI/UX Rules
-- **No Hidden Features:** Core workflow actions (like Caching) must be prominently displayed (e.g., in the top Tool Palette) rather than hidden in right-click OS menus or tiny sidebar icons.
-- **Visual Feedback:** All state changes must have visual indicators (e.g., glowing Database icons on the canvas for cached nodes).
-- **Vibrant Aesthetics:** Stick to modern, glassmorphic, and dynamic design principles (vibrant colors, subtle glows, rounded corners, micro-animations). 
-- **Tooltips:** All new header buttons, canvas elements, and tool palette items MUST include descriptive `title` attributes to act as tooltips.
-- **Data Loss Protection:** Any state modification that can be lost on refresh MUST be hooked into the global `isDirty` autosave manager to trigger `beforeunload` warnings and backend auto-recovery.
+## Interface
 
-## 4. Backend Engine Rules
-- Use `polars` for all DataFrame transformations. 
-- Ensure that memory is shared across downstream branches (zero-copy when possible) and never duplicated unnecessarily.
-- The Engine (`engine.py`) uses a `TopologicalSorter` combined with graph pruning. When implementing new features that affect execution order, always preserve the DAG Pruning logic to ensure cached nodes successfully short-circuit their upstream dependencies.
+- Change workflows only through the actions in `frontend/src/store.js`, so that undo, backups and the unsaved mark keep working.
+- Use the variables in `theme.css`, and check both themes. Follow [docs/design-system.md](docs/design-system.md).
+- Give every button a `title` and every control a label.
+- Keep important actions visible, not only in a right-click menu.
+- Load nothing from other websites. Loomflow has to work offline.
+
+## Every change
+
+- Add a test and run the tests that cover the change.
+- After changing a tool, run `python scripts/make_reference.py` in `backend`. Do not edit `docs/tool-reference.md` by hand.
+- Update the documentation and `CHANGELOG.md` when a user would notice the change.
