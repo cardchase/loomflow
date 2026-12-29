@@ -125,10 +125,16 @@ def test_a_schedule_really_fires(web):
     from app.database import engine
     from app.models.controller import WorkflowSchedule
     web.post("/api/workflows", json={"name": "Tick", "workflow": FLOW})
-    made = web.post("/api/controller/schedules", json={"workflow_id": "Tick", "cron_expr": "* * * * *"}).json()
+    # Once a year, so that only the time set below fires it. Every minute could fire again if the test crosses into a new minute.
+    made = web.post("/api/controller/schedules", json={"workflow_id": "Tick", "cron_expr": "0 0 1 1 *"}).json()
     controller.scheduler.modify_job(f"sched_{made['id']}", next_run_time=datetime.now().astimezone() + timedelta(seconds=.3))
-    time.sleep(1.5)
-    assert [r["status"] for r in web.get("/api/controller/queue").json() if r["schedule_id"] == made["id"]] == ["Success"]
+    runs = []
+    for _ in range(200):
+        runs = [r["status"] for r in web.get("/api/controller/queue").json() if r["schedule_id"] == made["id"]]
+        if runs and not {"Running", "Queued"} & set(runs):
+            break
+        time.sleep(.05)
+    assert runs == ["Success"]
     with Session(engine) as session:
         assert session.get(WorkflowSchedule, made["id"]).last_run_at is not None
     web.delete(f"/api/controller/schedules/{made['id']}")
