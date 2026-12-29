@@ -118,7 +118,7 @@ Read [Security and data handling](docs/security.md) before you roll Loomflow out
 
 ## Project status
 
-Version 1.5.0 is the current release. Each change to the application is tested automatically on Windows and Linux, with real PostgreSQL, MySQL, SQL Server and Oracle servers, and its packages are built, installed and tried on Windows, macOS and Linux.
+Version 1.5.1 is the current release. Each change to the application is tested automatically on Windows and Linux, with real PostgreSQL, MySQL, SQL Server and Oracle servers, and its packages are built, installed and tried on Windows, macOS and Linux.
 
 The database connectors have been tested against real servers. The Amazon S3, Azure, Google and Gemini connectors have been tested against emulators or simulated replies, and **not yet with live accounts**. The [connector guide](docs/connectors.md#test-status) lists the status of each one. Please test a connector with your own environment before you rely on it.
 

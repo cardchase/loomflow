@@ -50,7 +50,7 @@ If you type a password into a tool instead:
 
 - Loomflow asks whether to include it each time you save. If you include it, it is saved as plain text.
 - It is also part of the automatic backups in `.autosaves` and of the open tabs that the browser remembers.
-- On macOS and Linux, saved workflows and backups are readable only by the account that runs Loomflow. This applies to files saved by versions after 1.5.0.
+- On macOS and Linux, saved workflows and backups are readable only by the account that runs Loomflow. This applies to files saved by version 1.5.1 or later.
 
 Loomflow recognises secrets by the setting they are in. A key typed somewhere else, such as in the **Headers** of Web API, in a query or in a script, is treated as ordinary text and is saved without a question. For Web API, use **Sign In With** instead.
 

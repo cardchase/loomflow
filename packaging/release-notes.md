@@ -4,11 +4,11 @@ Loomflow for Windows, macOS and Linux. Build data workflows by connecting tools 
 
 | Computer | File |
 | --- | --- |
-| Windows 10 or 11 | `Loomflow-1.5.0-Windows-Setup.exe`, or `Loomflow-1.5.0-Windows-Portable.zip` to use it without installing |
-| Mac with an Apple chip, macOS 14 or newer | `Loomflow-1.5.0-Mac-Apple-Silicon.dmg` |
-| Mac with an Intel chip, macOS 13 or newer | `Loomflow-1.5.0-Mac-Intel.dmg` |
-| Ubuntu, Debian and relatives, 64-bit | `Loomflow-1.5.0-Linux-amd64.deb` |
-| Other 64-bit Linux | `Loomflow-1.5.0-Linux-x86_64.AppImage` |
+| Windows 10 or 11 | `Loomflow-1.5.1-Windows-Setup.exe`, or `Loomflow-1.5.1-Windows-Portable.zip` to use it without installing |
+| Mac with an Apple chip, macOS 14 or newer | `Loomflow-1.5.1-Mac-Apple-Silicon.dmg` |
+| Mac with an Intel chip, macOS 13 or newer | `Loomflow-1.5.1-Mac-Intel.dmg` |
+| Ubuntu, Debian and relatives, 64-bit | `Loomflow-1.5.1-Linux-amd64.deb` |
+| Other 64-bit Linux | `Loomflow-1.5.1-Linux-x86_64.AppImage` |
 
 The files are not signed with a paid certificate yet, so your computer warns you the first time:
 
@@ -16,6 +16,18 @@ The files are not signed with a paid certificate yet, so your computer warns you
 - **macOS:** drag Loomflow to Applications and open it. When macOS refuses, go to **System Settings > Privacy & Security** and choose **Open Anyway**.
 
 You can compare the downloads with `SHA256SUMS.txt`.
+
+## New in 1.5.1
+
+This version fixes mistakes that could lose data or give wrong results. Updating is recommended, and it keeps your files and workflows.
+
+- **DB-Out:** "Drop the table and create it again" could lose the old rows on SQLite, MySQL and Oracle if the write failed or was stopped.
+- **Totals and formulas:** large results from files with small number types could be wrong or negative, and decimal columns were rounded too early.
+- **Files:** adding rows to CSV files keeps their separator and encoding. Excel, Avro, CSV and JSON files can hold every column type.
+- **Security:** other websites can no longer trigger Loomflow's downloads or show it in a frame. DB-In refuses more kinds of queries that write.
+- **Tool panel:** hide it with `Ctrl B` for more room on the canvas.
+
+The [changelog](https://github.com/cardchase/loomflow/blob/main/CHANGELOG.md) lists every change.
 
 ## What's in it
 

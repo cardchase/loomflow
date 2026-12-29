@@ -2,7 +2,7 @@
 
 Notable changes to Loomflow, newest first.
 
-## Unreleased
+## 1.5.1 (29 December 2026)
 
 ### Added
 - The tool panel can be hidden and shown again, with the buttons in the panel and the top bar or `Ctrl B`. Loomflow remembers the choice.

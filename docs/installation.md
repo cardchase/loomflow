@@ -20,9 +20,9 @@ Download a package from the [latest release](https://github.com/cardchase/loomfl
 
 **macOS.** Open the `.dmg` and drag Loomflow to Applications. When macOS refuses to open it, go to **System Settings > Privacy & Security** and choose **Open Anyway**.
 
-**Ubuntu and Debian.** Run `sudo apt install ./Loomflow-1.5.0-Linux-amd64.deb`, then open Loomflow from the menu.
+**Ubuntu and Debian.** Run `sudo apt install ./Loomflow-1.5.1-Linux-amd64.deb`, then open Loomflow from the menu.
 
-**Other Linux.** Run `chmod +x Loomflow-1.5.0-Linux-x86_64.AppImage`, then open the file.
+**Other Linux.** Run `chmod +x Loomflow-1.5.1-Linux-x86_64.AppImage`, then open the file.
 
 Loomflow opens in your browser. To open it again or quit, use its icon next to the clock on Windows, in the menu bar on a Mac, or its window on Linux.
 
@@ -32,15 +32,15 @@ The packages are not signed with a Microsoft or Apple certificate, which is why 
 
 ```powershell
 # Windows
-Get-FileHash .\Loomflow-1.5.0-Windows-Setup.exe -Algorithm SHA256
+Get-FileHash .\Loomflow-1.5.1-Windows-Setup.exe -Algorithm SHA256
 ```
 
 ```bash
 # macOS
-shasum -a 256 Loomflow-1.5.0-Mac-Apple-Silicon.dmg
+shasum -a 256 Loomflow-1.5.1-Mac-Apple-Silicon.dmg
 
 # Linux
-sha256sum Loomflow-1.5.0-Linux-amd64.deb
+sha256sum Loomflow-1.5.1-Linux-amd64.deb
 ```
 
 ## Deploy to several Windows computers
@@ -48,7 +48,7 @@ sha256sum Loomflow-1.5.0-Linux-amd64.deb
 The installer runs without questions with these options:
 
 ```powershell
-Loomflow-1.5.0-Windows-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES
+Loomflow-1.5.1-Windows-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES
 ```
 
 It installs for the user who runs it, in `%LOCALAPPDATA%\Programs\Loomflow`. Run it in the user's session rather than as the system account.
