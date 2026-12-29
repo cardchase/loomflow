@@ -4,6 +4,9 @@ Notable changes to Loomflow, newest first.
 
 ## Unreleased
 
+### Added
+- The tool panel can be hidden and shown again, with the buttons in the panel and the top bar or `Ctrl B`. Loomflow remembers the choice.
+
 ### Fixed: data that could be lost or wrong
 - **DB-Out:** "Drop the table and create it again" lost the old rows on SQLite, MySQL and Oracle if the write failed or was stopped. The old table now stays until the new one is complete. A failed first write no longer leaves an empty table behind.
 - **Totals and formulas:** whole numbers from Parquet, Arrow and other files with small number types gave wrong, often negative, results above about 2 billion. They are now correct. A result that is too big for any whole number is an error.

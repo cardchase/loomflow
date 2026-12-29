@@ -5,7 +5,7 @@
 | Part | Purpose |
 | --- | --- |
 | Top bar | Open and save workflows, switch between tabs, run, and open schedules, the assistant, the Google account and appearance |
-| Tool panel, left | All tools by group. Press `/` to search |
+| Tool panel, left | All tools by group. Press `/` to search, or `Ctrl B` to hide the panel and give the canvas more room, for example for a screenshot |
 | Canvas, centre | The workflow |
 | Settings, right | The settings and help of the selected tool |
 | Results, below | The rows, insights and log of the selected tool |
@@ -96,3 +96,4 @@ On a Mac, use `Cmd` instead of `Ctrl`.
 | `Ctrl G` | Put the selected tools in a container |
 | `Delete` | Delete the selection |
 | `/` | Find a tool |
+| `Ctrl B` | Hide or show the tool panel |

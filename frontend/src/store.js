@@ -27,7 +27,7 @@ const write = (key, value) => {
 
 export const DEFAULT_SETTINGS = {
   primaryFont: 'Outfit', secondaryFont: 'Inter', dataPreviewFont: 'Inter', dataPreviewFontSize: '12', theme: 'light', canvasBackground: 'dots', wireStyle: 'default',
-  animatedWires: false, direction: 'horizontal', minimap: true, fontStyleBold: false, fontStyleItalic: false, fontStyleUnderline: false, compactGrid: false, wrapText: false,
+  animatedWires: false, direction: 'horizontal', minimap: true, fontStyleBold: false, fontStyleItalic: false, fontStyleUnderline: false, compactGrid: false, wrapText: false, showTools: true,
 }
 
 const newId = () => `tab_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
@@ -420,7 +420,7 @@ export const useStore = create((set, get) => {
     async run(id = get().activeId, quiet = false) {
       const tab = get().tabs.find((t) => t.id === id)
       if (!tab || tab.running) return
-      if (!tab.nodes.some(isTool)) return quiet ? undefined : get().toast('Add a tool to the canvas first. Drag one from the panel on the left.')
+      if (!tab.nodes.some(isTool)) return quiet ? undefined : get().toast(`Add a tool to the canvas first. ${get().settings.showTools ? 'Drag one from the panel on the left.' : 'Press / to find one.'}`)
       patchTab(id, { running: true, starting: true, stopping: false, version: 0, results: Object.fromEntries(Object.entries(tab.results).map(([k, r]) => [k, { ...r, status: 'waiting' }])) })
       const { nodes, edges } = tab
       const file = writeWorkflow(tab)
@@ -487,6 +487,7 @@ export const useStore = create((set, get) => {
       write('loomflow_settings', settings)
       return { settings }
     }),
+    toggleTools: () => get().setSettings({ showTools: !get().settings.showTools }),
     toggleFavorite: (type) => set((s) => {
       const favorites = s.favorites.includes(type) ? s.favorites.filter((f) => f !== type) : [...s.favorites, type]
       write('loomflow_favorites', favorites)

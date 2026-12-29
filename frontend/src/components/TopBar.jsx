@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import {
-  Bot, CalendarClock, Cloud, Download, FileCode2, FilePlus2, FolderOpen, Loader2, Menu as MenuIcon, Moon, Play, Plus, Save, Settings, Square, Sun, X, Zap,
+  Bot, CalendarClock, Cloud, Download, FileCode2, FilePlus2, FolderOpen, Loader2, Menu as MenuIcon, Moon, PanelLeft, Play, Plus, Save, Settings, Square, Sun, X, Zap,
 } from 'lucide-react'
 import { cx } from '../lib/cx'
 import { exportYaml, openFiles, saveToFile, saveToLoomflow } from '../lib/files'
@@ -9,9 +9,10 @@ import { IconButton, Menu } from './ui'
 
 export function TopBar() {
   const picker = useRef(null)
-  const { openTab, run, stop, setAutoRun, setPanel, setSettings } = useStore.getState()
+  const { openTab, run, stop, setAutoRun, setPanel, setSettings, toggleTools } = useStore.getState()
   const autoRun = useStore((s) => s.autoRun)
   const theme = useStore((s) => s.settings.theme)
+  const showTools = useStore((s) => s.settings.showTools)
   const sandbox = useStore((s) => s.sandbox)
   const panel = useStore((s) => s.panel)
   const running = useTab((t) => t.running)
@@ -23,6 +24,7 @@ export function TopBar() {
         <strong>Loomflow</strong>
         {sandbox && <span className="badge">Sandbox</span>}
       </div>
+      <IconButton id="tools-toggle" icon={PanelLeft} title={`${showTools ? 'Hide' : 'Show'} the tool panel (Ctrl+B)`} active={showTools} onClick={toggleTools} />
       <Menu icon={MenuIcon} label="File" title="Open, save and export" items={[
         { label: 'New workflow', icon: FilePlus2, run: () => openTab() },
         { label: 'Open…', icon: FolderOpen, hint: 'Ctrl O', run: () => setPanel('open') },

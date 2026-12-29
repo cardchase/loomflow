@@ -291,3 +291,27 @@ test('every tool opens its settings', async ({ page, request }) => {
     await page.locator('.inspector-head').getByRole('button', { name: 'Delete' }).click()
   }
 })
+
+test('hide the tool panel and bring it back', async ({ page }) => {
+  const panel = page.getByRole('complementary', { name: 'Tools' })
+  const canvas = page.locator('.canvas')
+  const before = (await canvas.boundingBox()).width
+  await panel.getByRole('button', { name: 'Hide the tools (Ctrl+B)' }).click()
+  await expect(panel).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Show the tool panel (Ctrl+B)' })).toBeFocused()
+  expect((await canvas.boundingBox()).width).toBeGreaterThan(before + 200)
+  expect((await canvas.boundingBox()).x).toBe(0)
+  await page.reload()
+  await expect(canvas).toBeVisible()
+  await expect(panel).toBeHidden()
+  await page.getByRole('button', { name: 'Show the tool panel (Ctrl+B)' }).click()
+  await expect(panel).toBeVisible()
+  expect((await canvas.boundingBox()).width).toBe(before)
+  await page.keyboard.press('Control+b')
+  await expect(panel).toBeHidden()
+  await page.keyboard.press('/')
+  await expect(page.getByLabel('Find a tool', { exact: true })).toBeFocused()
+  await page.keyboard.type('filter')
+  await expect(tile(page, 'Filter')).toBeVisible()
+  await expect(page.getByLabel('Find a tool', { exact: true })).toHaveValue('filter')
+})
