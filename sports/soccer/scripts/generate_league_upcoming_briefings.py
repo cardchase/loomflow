@@ -247,6 +247,18 @@ def generate_for_league(spec, up_df: pd.DataFrame, reg_entry: Dict) -> Tuple[Pat
             read_bits.append(f"**Active +5% EV Ticket**: `{' ; '.join(picks)}`.")
         read_bits.append(f"Coherent projection lands on **`{mls}`** (`1X {p1x:.1f}%`, `X2 {px2:.1f}%`).")
 
+        v5_line = ""
+        if "Direction_Bar_3Way" in row and pd.notna(row.get("Direction_Bar_3Way")):
+            wc_str = str(row.get("Winner_Confidence") or f"{int(row['Dir_Clarity'])}/100")
+            gc_str = str(row.get("Goal_Consensus") or "⚪ Matrix Median")
+            tg_val = float(row.get("Target_Goals_5M") or row["Exp_Total_v5"])
+            v5_line = (
+                f"* **Oracle vNext.5 3-Head Read**: Direction `{row['Direction_Bar_3Way']}` (Winner Confidence: **{wc_str}**) | "
+                f"Pure Goal Outlook: **Likely `{int(row['Likely_Total_Int'])}g`** ({gc_str} | Target `{tg_val:.2f}`, `{row['Goal_Swing']}`, Range `{row['Goal_Range']}`) | "
+                f"Goal Matrix: `0g:{row['Goal_0g_%']:.1f}%` `1g:{row['Goal_1g_%']:.1f}%` `2g:{row['Goal_2g_%']:.1f}%` `3g:{row['Goal_3g_%']:.1f}%` `4g:{row['Goal_4g_%']:.1f}%` `5+g:{row['Goal_5p_%']:.1f}%` | "
+                f"Top-3 Consensus: `{row['Top3_Consensus_Scores']}` (Agreement `{int(row['Model_Agreement'])}/100`).\n"
+            )
+
         deep_cards.append(
             f"### {i+1}. {h} vs {a} (`{dt}, {tm} UTC`) — *{alert}*\n"
             f"* **Elo & Momentum**: **{h} `{th['elo']:.1f}` (`{th['delta']:+.1f}` over 5g)** vs **{a} `{ta['elo']:.1f}` (`{ta['delta']:+.1f}` over 5g)** (`{elo_diff:+.1f}` Elo diff).\n"
@@ -254,6 +266,7 @@ def generate_for_league(spec, up_df: pd.DataFrame, reg_entry: Dict) -> Tuple[Pat
             f"  * **{h}**: `{th['form']}` (`{th['pts']}/{th['n']*3}` pts, **`{th['gf']} GF / {th['ga']} GA`**, `O2.5` in `{th['ov']}/{th['n']}`, `BTTS` in `{th['bt']}/{th['n']}`) — *{l3h}*.\n"
             f"  * **{a}**: `{ta['form']}` (`{ta['pts']}/{ta['n']*3}` pts, **`{ta['gf']} GF / {ta['ga']} GA`**, `O2.5` in `{ta['ov']}/{ta['n']}`, `BTTS` in `{ta['bt']}/{ta['n']}`) — *{l3a}*.\n"
             f"* **Model Profile**: Threat `◄ {th_h}% – {th_a}% ►` | `λH {lh:.2f} – λA {la:.2f}` (`{lh+la:.2f}g`) | `1X2: {pm_h*100:.1f}% / {pm_d*100:.1f}% / {pm_a*100:.1f}%` (`{o1} / {ox} / {o2}`) | `O2.5: {po_disp*100:.1f}%` | `BTTS: {pb_disp*100:.1f}%` | `DC 1X: {p1x:.1f}% (@{b1x})` / `X2: {px2:.1f}% (@{bx2})` | Top 5: {top5_str}.\n"
+            f"{v5_line}"
             f"* **Full Institutional Read**: {' '.join(read_bits)}\n"
         )
         takeaway_items.append((f"{h} vs {a}", f"{lh+la:.2f}g, O2.5 {po_disp*100:.1f}%, BTTS {pb_disp*100:.1f}%, Score `{mls}`"))

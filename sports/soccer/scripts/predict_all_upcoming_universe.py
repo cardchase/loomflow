@@ -38,6 +38,8 @@ import joblib
 import numpy as np
 import openpyxl
 import pandas as pd
+from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
@@ -63,8 +65,10 @@ from sports.soccer.engine.vnext2_pipeline import (
     ChampionBundle,
     _build_upgraded_dibp_matrix,
     _extract_dibp_matrix_metrics,
+    _project_coherent_bayes_scoreline,
     _solve_match_display_xgs,
 )
+from sports.soccer.engine.vnext5_consensus import compute_vnext5_universe_intel
 
 SOCCER_DIR = ROOT_DIR / "sports/soccer"
 DATA_DIR = SOCCER_DIR / "data"
@@ -197,10 +201,15 @@ def score_vanilla_dc_row(row: pd.Series) -> Dict[str, Any]:
     la = float(np.clip(xa, 0.25, 4.20))
 
     mat = _build_upgraded_dibp_matrix(lh, la, rho=-0.06, delta_diag=0.008)
-    _, _, p_h, p_d, p_a, p_o25, p_btts, _ = _extract_dibp_matrix_metrics(mat)
+    st_v = _extract_dibp_matrix_metrics(mat)
+    _, _, p_h, p_d, p_a, p_o25, p_btts, _ = st_v
     p_1x = p_h + p_d
     p_x2 = p_d + p_a
-    mls = _pick_vanilla_coherent_scoreline(mat, lh, la)
+    bh_v, ba_v = _project_coherent_bayes_scoreline(
+        mat, st_v, {"cb_alpha_flip": 0.90, "cb_use_l2": 1.0, "cb_w_l2": 0.70}
+    )
+    mls = f"{bh_v}-{ba_v}"
+    v5_u = compute_vnext5_universe_intel(mat, swing_mult=0.56, consensus_label="⚪ Matrix Median", agreement=95)
     flip_pct, flip_flag = compute_flip_risk(mls, p_h, p_a)
 
     # Compute exact 3D market shocks against neutral baseline (1.45 vs 1.15)
@@ -228,6 +237,32 @@ def score_vanilla_dc_row(row: pd.Series) -> Dict[str, Any]:
         "Exp_H": round(lh, 2),
         "Exp_A": round(la, 2),
         "Threat_Bar": format_threat_bar(lh, la),
+        "Direction_Bar_3Way": v5_u["dir_bar_3way"],
+        "Winner_Confidence": v5_u["winner_confidence"],
+        "Likely_Total_Int": v5_u["likely_total_int"],
+        "Goal_Consensus": v5_u["goal_consensus"],
+        "Target_Goals_5M": v5_u["target_goals_5m"],
+        "Goal_Swing": f"±{v5_u['goal_swing']:.2f}",
+        "Goal_Range": v5_u["goal_range"],
+        "Goal_0g_Pct": v5_u["goal_bins"][0],
+        "Goal_1g_Pct": v5_u["goal_bins"][1],
+        "Goal_2g_Pct": v5_u["goal_bins"][2],
+        "Goal_3g_Pct": v5_u["goal_bins"][3],
+        "Goal_4g_Pct": v5_u["goal_bins"][4],
+        "Goal_5p_Pct": v5_u["goal_bins"][5],
+        "Top3_Consensus_Scores": v5_u["top3_scores"],
+        "Model_Agreement": v5_u["agreement"],
+        "Is_VNext5": False,
+        "Model_Diag": {
+            "engine_type": "Vanilla Market-Implied Dixon-Coles",
+            "dibp_tot": round(lh + la, 2),
+            "dibp_ov25_pct": round(p_o25 * 100.0, 1),
+            "rec_ov25_pct": round(p_o25 * 100.0, 1),
+            "dibp_btts_pct": round(p_btts * 100.0, 1),
+            "rec_btts_pct": round(p_btts * 100.0, 1),
+            "spec_totals": "Vanilla Market-Implied DIBP (No ML Specialists)",
+            "spec_btts": "Vanilla Market-Implied DIBP (No ML Specialists)",
+        },
         "Shock_Alert": alert_lbl,
         "Winner_Shock": sh["winner_shock"],
         "Most_Likely_Score": mls,
@@ -271,6 +306,175 @@ def _collapse_6x6(mat: np.ndarray) -> np.ndarray:
     return out
 
 
+def build_threat_bar_richtext(lh: float, la: float) -> CellRichText:
+    """High-contrast 2-way Attack Threat bar: Dark Navy Home vs Visible Slate Grey Away."""
+    tot = max(lh + la, 0.01)
+    h_pct = int(round(100.0 * lh / tot))
+    a_pct = 100 - h_pct
+    nh = max(0, min(10, int(round(h_pct / 10.0))))
+    na = 10 - nh
+    f_home = InlineFont(rFont="Consolas", sz=9, b=True, color="1B365D")
+    f_away = InlineFont(rFont="Consolas", sz=9, b=True, color="64748B")
+    f_sep = InlineFont(rFont="Consolas", sz=9, b=True, color="94A3B8")
+    blocks: List[TextBlock] = [TextBlock(f_home, f"{h_pct:2d}% ")]
+    if nh > 0:
+        blocks.append(TextBlock(f_home, "█" * nh))
+    blocks.append(TextBlock(f_sep, "│"))
+    if na > 0:
+        blocks.append(TextBlock(f_away, "█" * na))
+    blocks.append(TextBlock(f_away, f" {a_pct:2d}%"))
+    return CellRichText(*blocks)
+
+
+def build_direction_bar_richtext(ph_pct: float, pd_pct: float, pa_pct: float) -> CellRichText:
+    """High-contrast 3-way Direction Balance bar with H/X/A numbers inside colored zones."""
+    ih = int(round(ph_pct))
+    ix = int(round(pd_pct))
+    ia = max(0, 100 - ih - ix)
+    width = 12
+    nh = max(1 if ih >= 5 else 0, int(round(ih / 100.0 * width)))
+    nx = max(1 if ix >= 5 else 0, int(round(ix / 100.0 * width)))
+    na = max(1 if ia >= 5 else 0, width - nh - nx)
+    f_home = InlineFont(rFont="Consolas", sz=9, b=True, color="1B365D")
+    f_draw = InlineFont(rFont="Consolas", sz=9, b=True, color="B45309")
+    f_away = InlineFont(rFont="Consolas", sz=9, b=True, color="475569")
+    f_sep = InlineFont(rFont="Consolas", sz=9, b=True, color="94A3B8")
+    return CellRichText(
+        TextBlock(f_home, f"{'█' * nh} H{ih:2d}"),
+        TextBlock(f_sep, " │ "),
+        TextBlock(f_draw, f"{'█' * nx} X{ix:2d}"),
+        TextBlock(f_sep, " │ "),
+        TextBlock(f_away, f"{'█' * na} A{ia:2d}"),
+    )
+
+
+def build_tempo_bar_richtext(lh: float, la: float) -> CellRichText:
+    """High-contrast Tempo Bar: color-coded solid fill + visible silver-grey track."""
+    tot = lh + la
+    norm = max(0.0, min(1.0, (tot - 1.50) / 2.50))
+    filled = max(0, min(10, int(round(norm * 10.0))))
+    empty = 10 - filled
+    if tot < 2.25:
+        lbl, hex_c = "Grind", "1D4ED8"
+    elif tot >= 3.05:
+        lbl, hex_c = "Fast", "B91C1C"
+    else:
+        lbl, hex_c = "Mid", "0F766E"
+    f_fill = InlineFont(rFont="Consolas", sz=9, b=True, color=hex_c)
+    f_track = InlineFont(rFont="Consolas", sz=9, b=False, color="94A3B8")
+    blocks: List[TextBlock] = []
+    if filled > 0:
+        blocks.append(TextBlock(f_fill, "█" * filled))
+    if empty > 0:
+        blocks.append(TextBlock(f_track, "█" * empty))
+    blocks.append(TextBlock(f_fill, f" {tot:.2f}g ({lbl})"))
+    return CellRichText(*blocks)
+
+
+def _compute_pillar_statuses(agr: Any, is_v5: bool, diag: Optional[Dict[str, Any]]) -> Tuple[str, str, str, str, int, str]:
+    """
+    Returns (dot, w_tag, g_tag, b_tag, score_int, narrative) for Option 2 W·G·B badge
+    and the Deep Dive Model Consensus tab.
+    """
+    if not is_v5:
+        d = diag or {}
+        eng = str(d.get("engine_type", "Vanilla Market-Implied Dixon-Coles"))
+        return "⚪", "—", "—", "—", -1, f"Single-matrix model ({eng}) — not yet upgraded to 3-Head + 5-Model Consensus."
+
+    v = int(round(float(agr or 0)))
+    d = diag or {}
+    d_win = float(d.get("delta_win_pct", 0.0) or 0.0)
+    d_gls = float(d.get("delta_gls", 0.0) or 0.0)
+    d_btts = float(d.get("delta_btts_pct", 0.0) or 0.0)
+
+    w_tag = "W!" if abs(d_win) >= 4.0 else "W✓"
+    if d_gls >= 0.20:
+        g_tag = "G↑"
+    elif d_gls <= -0.20:
+        g_tag = "G↓"
+    else:
+        g_tag = "G✓"
+    if d_btts >= 4.0:
+        b_tag = "B↑"
+    elif d_btts <= -4.0:
+        b_tag = "B↓"
+    else:
+        b_tag = "B✓"
+
+    if v >= 96 and w_tag == "W✓" and g_tag == "G✓" and b_tag == "B✓":
+        dot = "🟢"
+    elif v >= 90:
+        dot = "🟡"
+    else:
+        dot = "🔴"
+
+    pulls: List[str] = []
+    if w_tag != "W✓":
+        pulls.append(f"Winner shifted {d_win:+.1f}%")
+    if g_tag == "G↑":
+        pulls.append(f"ML Goals pulling HIGHER ({d_gls:+.2f}g vs DIBP)")
+    elif g_tag == "G↓":
+        pulls.append(f"ML Goals pulling LOWER ({d_gls:+.2f}g vs DIBP)")
+    if b_tag == "B↑":
+        pulls.append(f"BTTS pulling HIGHER ({d_btts:+.1f}%)")
+    elif b_tag == "B↓":
+        pulls.append(f"BTTS pulling LOWER ({d_btts:+.1f}%)")
+
+    votes = d.get("m5_votes") or []
+    spread = d.get("m5_spread")
+    v_str = ""
+    if votes:
+        from collections import Counter
+        top_g, top_n = Counter(votes).most_common(1)[0]
+        v_str = f" | 5-Model Goal Vote: {top_n}/5 on {top_g}g (spread {spread:.2f}g)" if spread is not None else f" | 5-Model Goal Vote: {top_n}/5 on {top_g}g"
+
+    if not pulls:
+        if v >= 96:
+            narr = f"All 3 Heads Aligned (Score {v}/100): Winner, Goals & BTTS fit cleanly into one scoreline grid{v_str}."
+        else:
+            narr = f"Mild grid stretch (Score {v}/100, ML Goals {d_gls:+.2f}g vs DIBP){v_str}."
+    else:
+        narr = f"Split (Score {v}/100) — {'; '.join(pulls)}{v_str}."
+    return dot, w_tag, g_tag, b_tag, v, narr
+
+
+def build_agreement_richtext(agr: Any, is_v5: bool, diag: Optional[Dict[str, Any]]) -> Tuple[CellRichText, str]:
+    """Option 2 colored badge: '🟢 97 │ W✓ G✓ B✓' / '🟡 92 │ W✓ G↓ B✓' / '⚪ — │ Single Model'."""
+    dot, w_tag, g_tag, b_tag, v, _ = _compute_pillar_statuses(agr, is_v5, diag)
+    f_ok = InlineFont(rFont="Segoe UI", sz=9, b=True, color="155724")
+    f_warn = InlineFont(rFont="Segoe UI", sz=9, b=True, color="B45309")
+    f_bad = InlineFont(rFont="Segoe UI", sz=9, b=True, color="991B1B")
+    f_muted = InlineFont(rFont="Segoe UI", sz=9, b=False, color="475569")
+    f_sep = InlineFont(rFont="Segoe UI", sz=9, b=False, color="94A3B8")
+
+    if not is_v5:
+        return CellRichText(TextBlock(f_muted, "⚪ — │ Single Model")), "neutral"
+
+    f_head = f_ok if dot == "🟢" else (f_warn if dot == "🟡" else f_bad)
+    fw = f_ok if w_tag == "W✓" else (f_bad if dot == "🔴" else f_warn)
+    fg = f_ok if g_tag == "G✓" else (f_bad if dot == "🔴" else f_warn)
+    fb = f_ok if b_tag == "B✓" else (f_bad if dot == "🔴" else f_warn)
+
+    rt = CellRichText(
+        TextBlock(f_head, f"{dot} {v:2d}"),
+        TextBlock(f_sep, " │ "),
+        TextBlock(fw, f"{w_tag} "),
+        TextBlock(fg, f"{g_tag} "),
+        TextBlock(fb, b_tag),
+    )
+    tone = "green" if dot == "🟢" else ("amber" if dot == "🟡" else "red")
+    return rt, tone
+
+
+def compute_highest_conviction_goal(r: pd.Series) -> str:
+    """Collapses 0g..5+g into single peak bucket + probability string, e.g. '3g (22.3%)'."""
+    labels = ["0g", "1g", "2g", "3g", "4g", "5+g"]
+    keys = ["Goal_0g_Pct", "Goal_1g_Pct", "Goal_2g_Pct", "Goal_3g_Pct", "Goal_4g_Pct", "Goal_5p_Pct"]
+    vals = [float(r.get(k, 0.0) or 0.0) for k in keys]
+    best_i = int(np.argmax(vals))
+    return f"{labels[best_i]} ({vals[best_i]:.1f}%)"
+
+
 def build_universe_workbook(
     df_all: pd.DataFrame,
     tier1_matrices: List[Dict[str, Any]],
@@ -306,6 +510,7 @@ def build_universe_workbook(
     f_blue = Font(name="Segoe UI", size=9, bold=True, color="1E40AF")
 
     center = Alignment(horizontal="center", vertical="center")
+    center_wrap = Alignment(horizontal="center", vertical="center", wrap_text=True)
     left = Alignment(horizontal="left", vertical="center")
     border = Border(
         left=Side(style="thin", color="CBD5E0"),
@@ -321,23 +526,29 @@ def build_universe_workbook(
     ws["A1"] = "ORACLE UNIVERSAL SOCCER FORECASTS — FULL VISUAL INTELLIGENCE AUDIT TEMPLATE"
     ws["A1"].font = f_title
     ws["A2"] = (
-        f"Total Upcoming Fixtures: {len(df_all)} | ⭐ EPL Crown Jewel (Option B-2.1): {n_epl} | "
+        f"Total Upcoming Fixtures: {len(df_all)} | ⭐ EPL Crown Jewel (Oracle vNext.5): {n_epl} | "
         f"🟢 Other Trained Oracle Leagues ({n_bundles - 1} bundles): {n_ora} | "
-        f"⚪ Vanilla Dixon-Coles (Global Universe): {n_van}"
+        f"⚪ Vanilla Dixon-Coles (Global Universe): {n_van} | Full 0g–5+g Matrix on Tab 2"
     )
     ws["A2"].font = f_sub
 
+    # Exact Director-approved column order from example.xlsx (with Model Agreement moved to Col H after Away Team)
     headers = [
         "Confidence Tier", "Date", "Time", "Country", "Competition",
         "Home Team", "Away Team",
-        "Exp Goals H (λH)", "Exp Goals A (λA)", "Attack Threat Balance Bar",
-        "Shock Alert", "Winner Shock (0-10)", "Most Likely Score",
-        "Flip Risk %", "Flip Risk Flag",
-        "Tempo Shock (-10..+10)", "Tempo Bar",
+        "Model Agreement\n(W·G·B)", "Winner Confidence", "Goal Consensus %",
+        "Attack Threat (2-Way)", "Direction Balance (3-Way H|X|A)", "Tempo Bar",
+        "Most Likely Score", "Exp Goals H (λH)", "Exp Goals A (λA)",
+        "Likely Total (Int)", "Total Goals\n(5-Model Exp)", "⚽ ±Δ\nSwing", "Goal Range",
+        "Highest Conviction Goals",
+        "Top-3 Consensus Scores",
         "Over 2.5 Prob %", "Under 2.5 Prob %",
-        "BTTS Shock (-10..+10)", "BTTS Yes Prob %", "BTTS No Prob %",
-        "P(DC 1X)", "P(DC X2)", "Odds 1X", "Odds X2",
+        "BTTS Yes Prob %", "BTTS No Prob %",
+        "Shock Alert",
         "Home Win %", "Draw %", "Away Win %",
+        "Winner Shock (0-10)", "Flip Risk %", "Flip Risk Flag",
+        "Tempo Shock (-10..+10)", "BTTS Shock (-10..+10)",
+        "P(DC 1X)", "P(DC X2)", "Odds 1X", "Odds X2",
         "Mkt 1", "Mkt X", "Mkt 2", "Mkt O2.5", "Mkt BTTS Y",
         "Totals Bet (O/U 2.5)", "BTTS Bet (Yes/No)", "Engine / Decision Note",
     ]
@@ -345,24 +556,38 @@ def build_universe_workbook(
         c = ws.cell(4, ci, h)
         c.fill = navy
         c.font = f_hdr
-        c.alignment = center
+        c.alignment = center_wrap
         c.border = border
-    ws.row_dimensions[4].height = 24
+    ws.row_dimensions[4].height = 46
 
     cols_order = [
         "Confidence_Tier", "Date", "Time", "Country", "Competition",
         "HomeTeam", "AwayTeam",
-        "Exp_H", "Exp_A", "Threat_Bar",
-        "Shock_Alert", "Winner_Shock", "Most_Likely_Score",
-        "Flip_Risk_Pct", "Flip_Risk_Flag",
-        "Tempo_Shock", "Tempo_Bar",
+        "Model_Agreement", "Winner_Confidence", "Goal_Consensus",
+        "Threat_Bar", "Direction_Bar_3Way", "Tempo_Bar",
+        "Most_Likely_Score", "Exp_H", "Exp_A",
+        "Likely_Total_Int", "Target_Goals_5M", "Goal_Swing", "Goal_Range",
+        "Highest_Conviction_Goals",
+        "Top3_Consensus_Scores",
         "Over_25_Pct", "Under_25_Pct",
-        "BTTS_Shock", "BTTS_Yes_Pct", "BTTS_No_Pct",
-        "P_DC_1X", "P_DC_X2", "Odds_1X", "Odds_X2",
+        "BTTS_Yes_Pct", "BTTS_No_Pct",
+        "Shock_Alert",
         "Home_Win_Pct", "Draw_Pct", "Away_Win_Pct",
+        "Winner_Shock", "Flip_Risk_Pct", "Flip_Risk_Flag",
+        "Tempo_Shock", "BTTS_Shock",
+        "P_DC_1X", "P_DC_X2", "Odds_1X", "Odds_X2",
         "FT_HomeOdds", "FT_DrawOdds", "FT_AwayOdds", "OU25_Over", "BTTS_Yes_Odds",
         "Totals_Bet", "BTTS_Bet", "Engine_Note",
     ]
+
+    heat_fills = [
+        PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid"),  # < 10%
+        PatternFill(start_color="E0F2FE", end_color="E0F2FE", fill_type="solid"),  # 10-16%
+        PatternFill(start_color="BAE6FD", end_color="BAE6FD", fill_type="solid"),  # 16-22%
+        PatternFill(start_color="86EFAC", end_color="86EFAC", fill_type="solid"),  # 22-26%
+        PatternFill(start_color="22C55E", end_color="22C55E", fill_type="solid"),  # Peak
+    ]
+    f_peak_w = Font(name="Segoe UI", size=9, bold=True, color="FFFFFF")
 
     for idx, (_, r) in enumerate(df_all.iterrows(), 1):
         row_num = idx + 4
@@ -377,20 +602,65 @@ def build_universe_workbook(
             rfill = zebra_fill if idx % 2 == 0 else white_fill
             rfont = f_reg
 
+        is_v5 = bool(r.get("Is_VNext5", False))
+        lh_v = float(r.get("Exp_H", 1.35) or 1.35)
+        la_v = float(r.get("Exp_A", 1.15) or 1.15)
+        ph_v = float(r.get("Home_Win_Pct", 40.0) or 40.0)
+        pd_v = float(r.get("Draw_Pct", 28.0) or 28.0)
+        pa_v = float(r.get("Away_Win_Pct", 32.0) or 32.0)
+
         for ci, col_key in enumerate(cols_order, 1):
-            val = r[col_key]
-            if pd.isna(val):
-                val = None
+            agr_tone = None
+            if col_key == "Highest_Conviction_Goals":
+                val = compute_highest_conviction_goal(r)
+            elif col_key == "Model_Agreement":
+                val, agr_tone = build_agreement_richtext(r.get("Model_Agreement"), is_v5, r.get("Model_Diag"))
+            elif col_key == "Threat_Bar":
+                val = build_threat_bar_richtext(lh_v, la_v)
+            elif col_key == "Direction_Bar_3Way":
+                val = build_direction_bar_richtext(ph_v, pd_v, pa_v)
+            elif col_key == "Tempo_Bar":
+                val = build_tempo_bar_richtext(lh_v, la_v)
+            else:
+                val = r[col_key]
+                if pd.isna(val):
+                    val = None
+
             c = ws.cell(row_num, ci, val)
             c.fill = rfill
             c.border = border
 
-            if col_key == "Most_Likely_Score":
+            if col_key in ("Most_Likely_Score", "Likely_Total_Int"):
                 c.font = f_mls if tr == 3 else rfont
                 c.alignment = center
-            elif col_key in ("Threat_Bar", "Tempo_Bar"):
-                c.font = f_bar
+            elif col_key in ("Threat_Bar", "Direction_Bar_3Way", "Tempo_Bar"):
                 c.alignment = center
+            elif col_key == "Model_Agreement":
+                c.alignment = center
+                if agr_tone == "green":
+                    c.fill = peak_fill
+                elif agr_tone == "amber":
+                    c.fill = alert_amber
+                elif agr_tone == "red":
+                    c.fill = alert_red
+            elif col_key == "Highest_Conviction_Goals":
+                c.alignment = center
+                c.fill = peak_fill
+                c.font = f_ora
+            elif col_key in ("Winner_Confidence", "Goal_Consensus"):
+                s_v = str(val or "")
+                c.alignment = center
+                if "🔥" in s_v or "100%" in s_v or "80%" in s_v or "Clear Fav" in s_v:
+                    c.fill = peak_fill
+                    c.font = f_ora
+                elif "🟡" in s_v:
+                    c.fill = alert_amber
+                    c.font = f_amber
+                elif "🔴" in s_v:
+                    c.fill = alert_red
+                    c.font = f_warn
+                else:
+                    c.font = rfont
             elif col_key == "Shock_Alert":
                 s_val = str(val or "")
                 c.alignment = center
@@ -415,7 +685,7 @@ def build_universe_workbook(
                     c.font = f_amber
                 else:
                     c.font = rfont
-            elif col_key in ("Confidence_Tier", "Country", "Competition", "HomeTeam", "AwayTeam", "Totals_Bet", "BTTS_Bet", "Engine_Note"):
+            elif col_key in ("Confidence_Tier", "Country", "Competition", "HomeTeam", "AwayTeam", "Top3_Consensus_Scores", "Totals_Bet", "BTTS_Bet", "Engine_Note"):
                 c.font = rfont
                 c.alignment = left
             else:
@@ -426,36 +696,275 @@ def build_universe_workbook(
                 c.number_format = "0.0"
             elif col_key in ("P_DC_1X", "P_DC_X2") and val is not None:
                 c.number_format = "0.000"
-            elif col_key in ("Exp_H", "Exp_A", "Odds_1X", "Odds_X2", "FT_HomeOdds", "FT_DrawOdds", "FT_AwayOdds", "OU25_Over", "BTTS_Yes_Odds") and val is not None:
+            elif col_key in ("Exp_H", "Exp_A", "Target_Goals_5M", "Odds_1X", "Odds_X2", "FT_HomeOdds", "FT_DrawOdds", "FT_AwayOdds", "OU25_Over", "BTTS_Yes_Odds") and val is not None:
                 c.number_format = "0.00"
 
-    ws.freeze_panes = "A5"
+    ws.freeze_panes = "H5"
     ws.auto_filter.ref = f"A4:{get_column_letter(len(headers))}{len(df_all) + 4}"
 
-    # Tab 2: Dixon Coles Matrix (All Tier 1 High-Confidence Matches — FT & HT 6x6 Heatmaps)
+    # Tab 2: Full Goal Distribution (0g..5+g Heatmap for Every Match)
+    ws_gd = wb.create_sheet(title="Goal Distribution (0g-5+g)")
+    ws_gd["A1"] = "FULL MATCH GOAL DISTRIBUTION MATRIX (0g – 5+g PROBABILITIES)"
+    ws_gd["A1"].font = f_title
+    ws_gd["A2"] = f"Total Matches: {len(df_all)} | Green Peak Cell = Highest Conviction Goal Count shown on Sheet 1"
+    ws_gd["A2"].font = f_sub
+
+    gd_headers = [
+        "Confidence Tier", "Date", "Time", "Country", "Competition",
+        "Home Team", "Away Team",
+        "Most Likely Score", "Likely Total (Int)", "Total Goals\n(5-Model Exp)",
+        "Goal Range", "Highest Conviction Goals",
+        "0g", "1g", "2g", "3g", "4g", "5+g",
+    ]
+    for ci, h in enumerate(gd_headers, 1):
+        c = ws_gd.cell(4, ci, h)
+        c.fill = navy
+        c.font = f_hdr
+        c.alignment = center_wrap
+        c.border = border
+    ws_gd.row_dimensions[4].height = 38
+
+    gd_keys = [
+        "Confidence_Tier", "Date", "Time", "Country", "Competition",
+        "HomeTeam", "AwayTeam",
+        "Most_Likely_Score", "Likely_Total_Int", "Target_Goals_5M",
+        "Goal_Range", "Highest_Conviction_Goals",
+        "Goal_0g_Pct", "Goal_1g_Pct", "Goal_2g_Pct", "Goal_3g_Pct", "Goal_4g_Pct", "Goal_5p_Pct",
+    ]
+    for idx, (_, r) in enumerate(df_all.iterrows(), 1):
+        row_num = idx + 4
+        tr = int(r["Tier_Rank"])
+        rfill = epl_fill if tr == 1 else (oracle_fill if tr == 2 else (zebra_fill if idx % 2 == 0 else white_fill))
+        rfont = f_epl if tr == 1 else (f_ora if tr == 2 else f_reg)
+        g_vals = [float(r.get(k, 0.0) or 0.0) for k in ("Goal_0g_Pct", "Goal_1g_Pct", "Goal_2g_Pct", "Goal_3g_Pct", "Goal_4g_Pct", "Goal_5p_Pct")]
+        max_gv = max(g_vals) if g_vals else 0.0
+
+        for ci, col_key in enumerate(gd_keys, 1):
+            val = compute_highest_conviction_goal(r) if col_key == "Highest_Conviction_Goals" else r[col_key]
+            if pd.isna(val):
+                val = None
+            c = ws_gd.cell(row_num, ci, val)
+            c.fill = rfill
+            c.border = border
+            if col_key in ("Goal_0g_Pct", "Goal_1g_Pct", "Goal_2g_Pct", "Goal_3g_Pct", "Goal_4g_Pct", "Goal_5p_Pct"):
+                c.alignment = center
+                c.number_format = '0.0"%"'
+                fv = float(val or 0.0)
+                if fv >= max_gv - 0.01 and max_gv > 0:
+                    c.fill = heat_fills[4]
+                    c.font = f_peak_w
+                elif fv >= 22.0:
+                    c.fill = heat_fills[3]
+                    c.font = f_ora
+                elif fv >= 16.0:
+                    c.fill = heat_fills[2]
+                    c.font = f_reg
+                elif fv >= 10.0:
+                    c.fill = heat_fills[1]
+                    c.font = f_reg
+                else:
+                    c.fill = heat_fills[0]
+                    c.font = f_reg
+            elif col_key == "Highest_Conviction_Goals":
+                c.alignment = center
+                c.fill = peak_fill
+                c.font = f_ora
+            elif col_key in ("Confidence_Tier", "Country", "Competition", "HomeTeam", "AwayTeam"):
+                c.font = rfont
+                c.alignment = left
+            else:
+                c.font = rfont
+                c.alignment = center
+                if col_key == "Target_Goals_5M" and val is not None:
+                    c.number_format = "0.00"
+    ws_gd.freeze_panes = "H5"
+    ws_gd.auto_filter.ref = f"A4:{get_column_letter(len(gd_headers))}{len(df_all) + 4}"
+
+    # Tab 3: Model Consensus (Deep Dive — Individual Models & Plain-English Agreement Diagnostics)
+    ws_mc = wb.create_sheet(title="Model Consensus (Deep Dive)")
+    ws_mc["A1"] = "MODEL CONSENSUS DEEP DIVE — INDIVIDUAL MODEL PREDICTIONS & AGREEMENT DIAGNOSTICS"
+    ws_mc["A1"].font = f_title
+    ws_mc["A2"] = (
+        "Full per-model transparency: Head 2A (DIBP-MLE + XGB-Poisson + LGBM-Poisson) | "
+        "Head 2B 5-Model Min-Delta Ensemble (LightGBM-L1, CatBoost-MAE, XGB-PseudoHuber, Huber Linear, Quantile-0.50) | "
+        "Active League Specialists (Totals & BTTS)"
+    )
+    ws_mc["A2"].font = f_sub
+
+    mc_headers = [
+        "Confidence Tier", "Date", "Time", "Competition", "Home Team", "Away Team",
+        "Model Agreement\n(W·G·B)", "Plain-English Consensus Breakdown",
+        "Engine Type",
+        "DIBP-MLE\nTotal", "XGBoost\nPoisson", "LightGBM\nPoisson", "Head 2A\nBlended Exp", "ML Goal Pull\n(Δ vs DIBP)",
+        "M1: LightGBM\n(L1 MAE)", "M2: CatBoost\n(MAE)", "M3: XGBoost\n(PseudoHuber)", "M4: Huber\n(Linear)", "M5: Quantile\n(0.50 Med)",
+        "5M Spread\n(Max-Min)", "5M Vote Tally\n(Rounded Int)",
+        "DIBP\nO2.5 %", "Final\nO2.5 %", "DIBP\nBTTS %", "Final\nBTTS %",
+        "Active League Specialists — Totals (O2.5 %)", "Active League Specialists — BTTS (Yes %)",
+    ]
+    for ci, h in enumerate(mc_headers, 1):
+        c = ws_mc.cell(4, ci, h)
+        c.fill = navy
+        c.font = f_hdr
+        c.alignment = center_wrap
+        c.border = border
+    ws_mc.row_dimensions[4].height = 46
+
+    for idx, (_, r) in enumerate(df_all.iterrows(), 1):
+        row_num = idx + 4
+        tr = int(r["Tier_Rank"])
+        rfill = epl_fill if tr == 1 else (oracle_fill if tr == 2 else (zebra_fill if idx % 2 == 0 else white_fill))
+        rfont = f_epl if tr == 1 else (f_ora if tr == 2 else f_reg)
+        is_v5 = bool(r.get("Is_VNext5", False))
+        d = r.get("Model_Diag") if isinstance(r.get("Model_Diag"), dict) else {}
+        rt_agr, agr_tone = build_agreement_richtext(r.get("Model_Agreement"), is_v5, d)
+        _, _, _, _, _, narr = _compute_pillar_statuses(r.get("Model_Agreement"), is_v5, d)
+
+        votes = d.get("m5_votes") or []
+        vote_tally = ""
+        if votes:
+            from collections import Counter
+            vote_tally = " | ".join(f"{cnt}/5 → {g}g" for g, cnt in Counter(votes).most_common())
+        else:
+            vote_tally = "—"
+
+        mc_vals = [
+            r["Confidence_Tier"], r["Date"], r["Time"], r["Competition"], r["HomeTeam"], r["AwayTeam"],
+            rt_agr, narr,
+            d.get("engine_type", "Vanilla Market-Implied Dixon-Coles"),
+            d.get("dibp_tot"), d.get("xgb_pois"), d.get("lgb_pois"), d.get("exp_tot_h2a"), d.get("delta_gls"),
+            d.get("m5_lgb"), d.get("m5_cat"), d.get("m5_xgb"), d.get("m5_hub"), d.get("m5_q50"),
+            d.get("m5_spread"), vote_tally,
+            d.get("dibp_ov25_pct"), d.get("rec_ov25_pct"), d.get("dibp_btts_pct"), d.get("rec_btts_pct"),
+            d.get("spec_totals", "Head 2A (XGB-Pois + LGB-Pois + DIBP) + Head 2B (5M)"),
+            d.get("spec_btts", "Head 3 (DIBP-MLE + IPFP Reconciled)"),
+        ]
+        for ci, v in enumerate(mc_vals, 1):
+            c = ws_mc.cell(row_num, ci, v)
+            c.fill = rfill
+            c.border = border
+            if ci == 7:
+                c.alignment = center
+                if agr_tone == "green":
+                    c.fill = peak_fill
+                elif agr_tone == "amber":
+                    c.fill = alert_amber
+                elif agr_tone == "red":
+                    c.fill = alert_red
+            elif ci in (1, 4, 5, 6, 8, 9, 26, 27):
+                c.font = rfont
+                c.alignment = left
+            else:
+                c.font = rfont
+                c.alignment = center
+                if ci in (10, 11, 12, 13, 15, 16, 17, 18, 19, 20) and v is not None:
+                    c.number_format = "0.00"
+                elif ci == 14 and v is not None:
+                    c.number_format = "+0.00;-0.00;0.00"
+                    if abs(float(v)) >= 0.20:
+                        c.fill = alert_amber
+                        c.font = f_amber
+                elif ci in (22, 23, 24, 25) and v is not None:
+                    c.number_format = '0.0"%"'
+    ws_mc.freeze_panes = "G5"
+    ws_mc.auto_filter.ref = f"A4:{get_column_letter(len(mc_headers))}{len(df_all) + 4}"
+
+    mc_widths = [
+        18.0, 12.0, 7.5, 16.5, 18.0, 18.0,
+        20.5, 54.0, 30.0,
+        10.5, 10.5, 10.5, 11.5, 11.5,
+        11.5, 11.5, 12.0, 10.5, 11.5,
+        10.5, 18.0,
+        9.5, 9.5, 9.5, 9.5,
+        42.0, 38.0,
+    ]
+    for ci, w in enumerate(mc_widths, 1):
+        ws_mc.column_dimensions[get_column_letter(ci)].width = w
+
+    # Tab 4: Dixon Coles Matrix (All Tier 1 High-Confidence Matches — Filterable FT & HT 6x6 Heatmaps)
     ws_dc = wb.create_sheet(title="Dixon Coles Matrix (Tier 1)")
-    cur_r = 1
+    dc_blue_fills = [
+        PatternFill(start_color="FFFFFF", end_color="FFFFFF", fill_type="solid"),  # < 2%
+        PatternFill(start_color="EFF6FF", end_color="EFF6FF", fill_type="solid"),  # 2-5%
+        PatternFill(start_color="DBEAFE", end_color="DBEAFE", fill_type="solid"),  # 5-8%
+        PatternFill(start_color="93C5FD", end_color="93C5FD", fill_type="solid"),  # 8-12%
+        PatternFill(start_color="3B82F6", end_color="3B82F6", fill_type="solid"),  # >= 12%
+    ]
+    gold_fill = PatternFill(start_color="FDE047", end_color="FDE047", fill_type="solid")
+    f_gold = Font(name="Segoe UI", size=9, bold=True, color="713F12")
+    f_blue_hi = Font(name="Segoe UI", size=9, bold=True, color="FFFFFF")
+    f_filter_dim = Font(name="Segoe UI", size=8, color="94A3B8")
+    f_footer = Font(name="Segoe UI", size=9, bold=True, color="1B365D")
+    footer_fill = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid")
+
+    # Row 1: Filterable Master Header (Cols A-D carry Country/Competition/Date/Match on EVERY row of each
+    # 12-row block so Excel AutoFilter keeps the entire 6x6 matrix intact when filtering!)
+    ws_dc.cell(1, 1, "Country").fill = navy
+    ws_dc.cell(1, 2, "Competition").fill = navy
+    ws_dc.cell(1, 3, "Kickoff").fill = navy
+    ws_dc.cell(1, 4, "Match").fill = navy
+    for ci in range(1, 5):
+        c = ws_dc.cell(1, ci)
+        c.font = f_hdr
+        c.alignment = center
+        c.border = border
+    c_banner = ws_dc.cell(1, 5, "DIXON-COLES FULL-TIME & HALF-TIME SCORELINE MATRICES (Filter Cols A–D to isolate any League or Match!)")
+    c_banner.fill = navy
+    c_banner.font = f_hdr
+    c_banner.alignment = left
+    for ci in range(6, 22):
+        ws_dc.cell(1, ci).fill = navy
+    ws_dc.row_dimensions[1].height = 24
+
+    cur_r = 2
     goal_cols = ["0 Gls", "1 Gls", "2 Gls", "3 Gls", "4 Gls", "5+ Gls", "Row Sum"]
+    # Matrix starts at Column E (offset 4 -> Col 5) for FT, and Column N (offset 13 -> Col 14) for HT
+    FT_OFF = 4
+    HT_OFF = 13
+
     for m_idx, item in enumerate(tier1_matrices, 1):
+        block_start = cur_r
+        kickoff_str = f"{item['Date']} {item['Time']}".strip()
+        match_lbl = f"{item['HomeTeam']} vs {item['AwayTeam']}"
+        country_str = str(item.get("Country", ""))
+        comp_str = str(item.get("Competition", ""))
+
+        def _stamp_filter_cols(r_idx: int, is_header_row: bool = False) -> None:
+            vals = (country_str, comp_str, kickoff_str, match_lbl)
+            for ci, v in enumerate(vals, 1):
+                cell = ws_dc.cell(r_idx, ci, v)
+                cell.font = f_epl if is_header_row else f_filter_dim
+                cell.alignment = left if ci in (1, 2, 4) else center
+                cell.fill = epl_fill if is_header_row else white_fill
+                cell.border = border
+
+        # Row 1 of block: Match Title Banner
+        _stamp_filter_cols(cur_r, is_header_row=True)
         title_txt = (
-            f"⚽ Tier 1 Match #{m_idx} | {item['Competition']} — {item['HomeTeam']} vs {item['AwayTeam']} "
-            f"({item['Date']} {item['Time']}) | MLS: {item['MLS']} | {item['Shock_Alert']}"
+            f"⚽ Match #{m_idx} | {comp_str} — {match_lbl} ({kickoff_str}) | "
+            f"Predicted MLS: {item['MLS']} | {item['Shock_Alert']}"
         )
-        ws_dc.cell(cur_r, 1, title_txt).font = Font(name="Segoe UI", size=11, bold=True, color="1B365D")
+        c_t = ws_dc.cell(cur_r, FT_OFF + 1, title_txt)
+        c_t.font = Font(name="Segoe UI", size=11, bold=True, color="1B365D")
         cur_r += 1
 
         ft_6 = _collapse_6x6(item["ft_mat"])
         ht_6 = _collapse_6x6(item["ht_mat"])
-        ft_peak = np.unravel_index(np.argmax(ft_6), ft_6.shape)
+        try:
+            mls_h, mls_a = [min(int(x), 5) for x in str(item["MLS"]).split("-")]
+        except Exception:
+            mls_h, mls_a = -1, -1
         ht_peak = np.unravel_index(np.argmax(ht_6), ht_6.shape)
 
-        ws_dc.cell(cur_r, 1, f"FULL-TIME MATRIX (Exp: {item['Exp_H']:.2f} - {item['Exp_A']:.2f})").font = f_epl
-        ws_dc.cell(cur_r, 10, f"HALF-TIME MATRIX (Exp: {item['Exp_H']*0.44:.2f} - {item['Exp_A']*0.44:.2f})").font = f_epl
+        # Row 2 of block: FT / HT Subheaders
+        _stamp_filter_cols(cur_r)
+        ws_dc.cell(cur_r, FT_OFF + 1, f"FULL-TIME MATRIX (Exp: {item['Exp_H']:.2f} - {item['Exp_A']:.2f})  |  Predicted MLS: {item['MLS']}").font = f_epl
+        ws_dc.cell(cur_r, HT_OFF + 1, f"HALF-TIME MATRIX (Exp: {item['Exp_H']*0.44:.2f} - {item['Exp_A']*0.44:.2f})").font = f_epl
         cur_r += 1
 
-        # Headers
-        for offset, label in [(0, f"{item['HomeTeam']} / {item['AwayTeam']}"), (9, f"{item['HomeTeam']} / {item['AwayTeam']}")]:
-            c = ws_dc.cell(cur_r, offset + 1, label)
+        # Row 3 of block: Column Headers
+        _stamp_filter_cols(cur_r)
+        for offset in (FT_OFF, HT_OFF):
+            c = ws_dc.cell(cur_r, offset + 1, f"{item['HomeTeam']} / {item['AwayTeam']}")
             c.fill = navy
             c.font = f_hdr
             c.alignment = left
@@ -466,9 +975,11 @@ def build_universe_workbook(
                 ch.alignment = center
         cur_r += 1
 
+        # Rows 4-9 of block: 0..5+ Goals rows with Blue Probability Heatmap + Gold MLS cell
         for r_g in range(6):
+            _stamp_filter_cols(cur_r)
             r_lbl = f"{r_g} Goals" if r_g < 5 else "5+ Goals"
-            for offset, mat6, pk in [(0, ft_6, ft_peak), (9, ht_6, ht_peak)]:
+            for offset, mat6, is_ft in [(FT_OFF, ft_6, True), (HT_OFF, ht_6, False)]:
                 c0 = ws_dc.cell(cur_r, offset + 1, r_lbl)
                 c0.fill = slate
                 c0.font = f_hdr
@@ -479,10 +990,26 @@ def build_universe_workbook(
                     cell.number_format = "0.0%"
                     cell.alignment = center
                     cell.border = border
-                    if (r_g, c_g) == pk:
-                        cell.fill = peak_fill
-                        cell.font = f_epl
+                    if is_ft and (r_g, c_g) == (mls_h, mls_a):
+                        cell.fill = gold_fill
+                        cell.font = f_gold
+                    elif (not is_ft) and (r_g, c_g) == ht_peak:
+                        cell.fill = gold_fill
+                        cell.font = f_gold
+                    elif v >= 0.12:
+                        cell.fill = dc_blue_fills[4]
+                        cell.font = f_blue_hi
+                    elif v >= 0.08:
+                        cell.fill = dc_blue_fills[3]
+                        cell.font = f_reg
+                    elif v >= 0.05:
+                        cell.fill = dc_blue_fills[2]
+                        cell.font = f_reg
+                    elif v >= 0.02:
+                        cell.fill = dc_blue_fills[1]
+                        cell.font = f_reg
                     else:
+                        cell.fill = dc_blue_fills[0]
                         cell.font = f_reg
                 rs = ws_dc.cell(cur_r, offset + 8, float(mat6[r_g, :].sum()))
                 rs.number_format = "0.0%"
@@ -491,8 +1018,9 @@ def build_universe_workbook(
                 rs.border = border
             cur_r += 1
 
-        # Col sums row
-        for offset, mat6 in [(0, ft_6), (9, ht_6)]:
+        # Row 10 of block: Col Sum
+        _stamp_filter_cols(cur_r)
+        for offset, mat6 in [(FT_OFF, ft_6), (HT_OFF, ht_6)]:
             c0 = ws_dc.cell(cur_r, offset + 1, "Col Sum")
             c0.fill = zebra_fill
             c0.font = Font(name="Segoe UI", size=9, bold=True, color="1B365D")
@@ -509,7 +1037,41 @@ def build_universe_workbook(
             tot_c.alignment = center
             tot_c.font = Font(name="Segoe UI", size=9, bold=True, color="1B365D")
             tot_c.border = border
-        cur_r += 2
+        cur_r += 1
+
+        # Row 11 of block: Institutional Summary Footer (Matrix Implied 1X2 / O2.5 / BTTS + Predicted MLS & Top-3)
+        _stamp_filter_cols(cur_r)
+        _, _, ph_m, pd_m, pa_m, po_m, pb_m, _ = _extract_dibp_matrix_metrics(item["ft_mat"])
+        flat_top3 = sorted(
+            [(f"{h}-{a}", float(ft_6[h, a]) * 100.0) for h in range(6) for a in range(6)],
+            key=lambda x: x[1],
+            reverse=True,
+        )[:3]
+        top3_lbl = " · ".join(f"{sc} ({pr:.1f}%)" for sc, pr in flat_top3)
+        left_foot = (
+            f"Matrix Implied: Home {ph_m*100:.1f}% | Draw {pd_m*100:.1f}% | Away {pa_m*100:.1f}%  •  "
+            f"O2.5 {po_m*100:.1f}% | BTTS {pb_m*100:.1f}%"
+        )
+        right_foot = f"Predicted MLS: {item['MLS']} (Gold)  |  Top 3: {top3_lbl}"
+        c_lf = ws_dc.cell(cur_r, FT_OFF + 1, left_foot)
+        c_lf.font = f_footer
+        c_lf.fill = footer_fill
+        for ci in range(FT_OFF + 2, FT_OFF + 9):
+            ws_dc.cell(cur_r, ci).fill = footer_fill
+        c_rf = ws_dc.cell(cur_r, HT_OFF + 1, right_foot)
+        c_rf.font = f_footer
+        c_rf.fill = footer_fill
+        for ci in range(HT_OFF + 2, HT_OFF + 9):
+            ws_dc.cell(cur_r, ci).fill = footer_fill
+        cur_r += 1
+
+        # Row 12 of block: Clean spacer row (still stamped in Cols A-D so filter preserves visual separation!)
+        _stamp_filter_cols(cur_r)
+        ws_dc.row_dimensions[cur_r].height = 10
+        cur_r += 1
+
+    ws_dc.freeze_panes = "E2"
+    ws_dc.auto_filter.ref = f"A1:U{max(2, cur_r - 1)}"
 
     # Tab 3: Competition Summary
     ws2 = wb.create_sheet(title="Competition Summary")
@@ -564,11 +1126,43 @@ def build_universe_workbook(
     ws2.freeze_panes = "A5"
     ws2.auto_filter.ref = f"A4:{get_column_letter(len(hdr2))}{len(summary) + 4}"
 
-    # Auto-fit column widths cleanly
+    # Compact, screen-friendly column widths matching Director's example.xlsx (with wrap_text headers)
+    sheet1_widths = {
+        "Confidence_Tier": 17.5, "Date": 12.5, "Time": 7.5, "Country": 11.0, "Competition": 16.5,
+        "HomeTeam": 18.0, "AwayTeam": 18.0,
+        "Model_Agreement": 20.5, "Winner_Confidence": 19.0, "Goal_Consensus": 16.5,
+        "Threat_Bar": 22.0, "Direction_Bar_3Way": 31.0, "Tempo_Bar": 24.5,
+        "Most_Likely_Score": 10.5, "Exp_H": 10.0, "Exp_A": 10.0,
+        "Likely_Total_Int": 9.5, "Target_Goals_5M": 12.0, "Goal_Swing": 9.0, "Goal_Range": 10.5,
+        "Highest_Conviction_Goals": 14.5, "Top3_Consensus_Scores": 30.0,
+        "Over_25_Pct": 9.5, "Under_25_Pct": 9.5, "BTTS_Yes_Pct": 9.5, "BTTS_No_Pct": 9.5,
+        "Shock_Alert": 18.5, "Home_Win_Pct": 9.0, "Draw_Pct": 8.5, "Away_Win_Pct": 9.0,
+        "Winner_Shock": 9.5, "Flip_Risk_Pct": 9.0, "Flip_Risk_Flag": 12.5,
+        "Tempo_Shock": 9.5, "BTTS_Shock": 9.5,
+        "P_DC_1X": 9.0, "P_DC_X2": 9.0, "Odds_1X": 8.5, "Odds_X2": 8.5,
+        "FT_HomeOdds": 8.0, "FT_DrawOdds": 8.0, "FT_AwayOdds": 8.0, "OU25_Over": 9.0, "BTTS_Yes_Odds": 9.5,
+        "Totals_Bet": 28.0, "BTTS_Bet": 28.0, "Engine_Note": 38.0,
+    }
+    for ci, col_key in enumerate(cols_order, 1):
+        ws.column_dimensions[get_column_letter(ci)].width = sheet1_widths.get(col_key, 12.0)
+
+    gd_widths = {
+        "Confidence_Tier": 18.5, "Date": 12.5, "Time": 7.5, "Country": 11.5, "Competition": 17.5,
+        "HomeTeam": 18.5, "AwayTeam": 18.5, "Most_Likely_Score": 10.5, "Likely_Total_Int": 10.0,
+        "Target_Goals_5M": 12.5, "Goal_Range": 10.5, "Highest_Conviction_Goals": 15.0,
+        "Goal_0g_Pct": 8.5, "Goal_1g_Pct": 8.5, "Goal_2g_Pct": 8.5, "Goal_3g_Pct": 8.5,
+        "Goal_4g_Pct": 8.5, "Goal_5p_Pct": 8.5,
+    }
+    for ci, col_key in enumerate(gd_keys, 1):
+        ws_gd.column_dimensions[get_column_letter(ci)].width = gd_widths.get(col_key, 12.0)
+
     for sheet in wb.worksheets:
+        if sheet.title in ("Scoreline Matrix & Totals", "Goal Distribution (0g-5+g)", "Model Consensus (Deep Dive)"):
+            continue
         if sheet.title == "Dixon Coles Matrix (Tier 1)":
-            for ci in range(1, 18):
-                sheet.column_dimensions[get_column_letter(ci)].width = 24 if ci in (1, 10) else (3 if ci == 9 else 10)
+            dc_w = {1: 12.0, 2: 17.0, 3: 16.5, 4: 24.0, 5: 22.0, 13: 3.0, 14: 22.0}
+            for ci in range(1, 22):
+                sheet.column_dimensions[get_column_letter(ci)].width = dc_w.get(ci, 9.5)
             continue
         for col in sheet.columns:
             col_idx = col[0].column
@@ -674,6 +1268,7 @@ def main() -> None:
 
             tier1_matrices.append({
                 "Tier_Rank": tier_rank,
+                "Country": str(orig.get("Country", "")),
                 "Date": str(orig.get("Date", "")),
                 "Time": str(orig.get("Time", "")),
                 "Competition": str(orig.get("Competition", "")),
@@ -687,6 +1282,7 @@ def main() -> None:
                 "ht_mat": ht_mat,
             })
 
+            v5_fb = compute_vnext5_universe_intel(mat, swing_mult=0.56, consensus_label="⚪ Matrix Median", agreement=95)
             rows_out.append({
                 "Tier_Rank": tier_rank,
                 "Confidence_Tier": tier_label,
@@ -699,6 +1295,23 @@ def main() -> None:
                 "Exp_H": round(lh, 2),
                 "Exp_A": round(la, 2),
                 "Threat_Bar": format_threat_bar(lh, la),
+                "Direction_Bar_3Way": pred.get("Direction_Bar_3Way", v5_fb["dir_bar_3way"]),
+                "Winner_Confidence": pred.get("Winner_Confidence", v5_fb["winner_confidence"]),
+                "Likely_Total_Int": pred.get("Likely_Total_Int", v5_fb["likely_total_int"]),
+                "Goal_Consensus": pred.get("Goal_Consensus", v5_fb["goal_consensus"]),
+                "Target_Goals_5M": pred.get("Target_Goals_5M", v5_fb["target_goals_5m"]),
+                "Goal_Swing": pred.get("Goal_Swing", f"±{v5_fb['goal_swing']:.2f}"),
+                "Goal_Range": pred.get("Goal_Range", v5_fb["goal_range"]),
+                "Goal_0g_Pct": pred.get("Goal_0g_%", v5_fb["goal_bins"][0]),
+                "Goal_1g_Pct": pred.get("Goal_1g_%", v5_fb["goal_bins"][1]),
+                "Goal_2g_Pct": pred.get("Goal_2g_%", v5_fb["goal_bins"][2]),
+                "Goal_3g_Pct": pred.get("Goal_3g_%", v5_fb["goal_bins"][3]),
+                "Goal_4g_Pct": pred.get("Goal_4g_%", v5_fb["goal_bins"][4]),
+                "Goal_5p_Pct": pred.get("Goal_5p_%", v5_fb["goal_bins"][5]),
+                "Top3_Consensus_Scores": pred.get("Top3_Consensus_Scores", v5_fb["top3_scores"]),
+                "Model_Agreement": pred.get("Model_Agreement", v5_fb["agreement"]),
+                "Is_VNext5": ("Model_Agreement" in pred),
+                "Model_Diag": pred.get("Model_Diag", {}),
                 "Shock_Alert": str(pred.get("Shock_Alert", "Routine Match")),
                 "Winner_Shock": sh["winner_shock"],
                 "Most_Likely_Score": mls,
@@ -743,7 +1356,12 @@ def main() -> None:
         ascending=[True, True, True, True, True],
     ).drop(columns=["_dt_sort"]).reset_index(drop=True)
 
-    tier1_matrices.sort(key=lambda x: (x["Tier_Rank"], x["Date"], x["Time"], x["HomeTeam"]))
+    def _dc_sort_key(x: Dict[str, Any]) -> Tuple[Any, ...]:
+        dt = pd.to_datetime(f"{x['Date']} {x['Time']}", format="mixed", errors="coerce")
+        ts = dt.value if pd.notna(dt) else 0
+        return (x["Tier_Rank"], ts, x.get("Country", ""), x["Competition"], x["HomeTeam"])
+
+    tier1_matrices.sort(key=_dc_sort_key)
 
     out_excel = Path(args.out_excel)
     build_universe_workbook(out_df, tier1_matrices, out_excel, len(bundles))

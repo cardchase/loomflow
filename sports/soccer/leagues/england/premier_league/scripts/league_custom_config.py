@@ -3,9 +3,11 @@ Per-League Custom Regime & Encyclopedia Model Plugin — ENGLISH PREMIER LEAGUE
 =============================================================================
 Physical DNA:
   - Deepest global closing liquidity, intense 5-substitution physical pressing, weak
-    modern home advantage, and high mid-table squad parity.
-  - Pairs multi-period Bet365 cross-market physics with Hurdle GLM, RBF-SVM, Neural MLP,
-    Poisson GBDTs, CatBoost, and ElasticNet across dual recency half-lives.
+    modern home advantage, high mid-table squad parity, and distinct season-phase /
+    live-table-stakes dynamics (Festive/Jan draw surge, Title/Top-4 run-in blowouts,
+    Relegation 6-pointer lock-downs, Mid-Table dead-rubber BTTS).
+  - Runs Oracle vNext.5: 3-Head Orthogonal Consensus (Direction + Pure Goal Energy/±Δ
+    + Calibrated BTTS) + Minimum-KL Reconciler + vNext.4 L2 Coherent Bayes Decoder.
 """
 
 from sports.soccer.engine.vnext2_pipeline import LeagueCustomConfig
@@ -36,6 +38,12 @@ LEAGUE_CUSTOM_CONFIG = LeagueCustomConfig(
         ("ENetBin-Slow", "enet", 3.2),
     ],
     forward_coherent_dc=True,
-    full_spectrum_tail_w_flip=1.4,
-    notes="Productionized Option B-2.1: Forward-Coherent Upgraded DIBP-MLE Dixon-Coles + Full-Spectrum Tail Scorelines (w_flip=1.4).",
+    full_spectrum_tail_w_flip=0.0,
+    coherent_bayes_decoder=True,
+    coherent_bayes_alpha_flip=0.90,
+    coherent_bayes_use_l2=True,
+    coherent_bayes_w_l2=0.70,
+    enable_vnext5=True,
+    vnext5_swing_mult=0.56,
+    notes="Oracle vNext.5: 3-Head Orthogonal Consensus (Season-Phase/Stakes + Pure Goal Energy ±Δ + Festive Prior + Minimum-KL Reconciler) + vNext.4 L2 Coherent Bayes.",
 )

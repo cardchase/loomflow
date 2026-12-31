@@ -73,6 +73,11 @@ from sports.soccer.engine.competition_registry import (
     CompetitionSpec,
     get_competition_spec,
 )
+from sports.soccer.engine.vnext5_consensus import (
+    OracleVNext5Engine,
+    build_layer0_season_phase_features,
+    transform_layer0_upcoming,
+)
 from sports.soccer.engine.consensus_engine import (
     apply_temperature_scaler,
     fit_temperature_scaler,
@@ -203,6 +208,8 @@ class LeagueCustomConfig:
     coherent_bayes_w_tot: float = 0.08
     coherent_bayes_use_l2: bool = True
     coherent_bayes_w_l2: float = 0.70
+    enable_vnext5: bool = False
+    vnext5_swing_mult: float = 0.56
     notes: str = ""
 
 
@@ -401,6 +408,8 @@ def load_optional_league_custom_plugin(league_dir: Path) -> Optional[LeagueCusto
             coherent_bayes_w_tot=float(getattr(cfg, "coherent_bayes_w_tot", 0.08)),
             coherent_bayes_use_l2=bool(getattr(cfg, "coherent_bayes_use_l2", False)),
             coherent_bayes_w_l2=float(getattr(cfg, "coherent_bayes_w_l2", 0.70)),
+            enable_vnext5=bool(getattr(cfg, "enable_vnext5", False)),
+            vnext5_swing_mult=float(getattr(cfg, "vnext5_swing_mult", 0.56)),
             notes=cfg.notes,
         )
     return None
@@ -941,7 +950,17 @@ def _project_coherent_bayes_scoreline(
                 continue
             fl = af * pm_a if h > a else (af * pm_h if a > h else 0.0)
             if use_l2:
-                prox = w_l2 * ((h - tgt_h) ** 2 + (a - tgt_a) ** 2)
+                # Fair 0-0 grind calibration: avoid 2x quadratic penalty on (0,0) when
+                # Under 2.5 + BTTS No + close/coin-flip direction all converge
+                if (
+                    h == 0 and a == 0
+                    and (not want_ov) and (not want_bt)
+                    and abs(pm_h - pm_a) < 0.18
+                    and float(mat[0, 0]) >= 0.085
+                ):
+                    prox = w_l2 * 0.42 * (tgt_h ** 2 + tgt_a ** 2)
+                else:
+                    prox = w_l2 * ((h - tgt_h) ** 2 + (a - tgt_a) ** 2)
             else:
                 prox = gm * (eh[h] + ea[a]) + wt * abs((h + a) - (ex_h + ex_a))
             loss = -wp * float(mat[h, a]) + prox + fl
@@ -1069,17 +1088,32 @@ class ChampionBundle:
     trained_through_date: str
     n_historical_matches: int
     forward_dc_cfg: Optional[Dict[str, float]] = None
+    vnext5_engine: Optional[Any] = None
 
     def predict_upcoming(self, upcoming_df: pd.DataFrame) -> List[Dict[str, Any]]:
         if upcoming_df.empty:
             return []
         X_tot, X_bt, _, aux_df = self.feature_builder.transform_upcoming(upcoming_df)
         fwd_cfg = getattr(self, "forward_dc_cfg", None)
+        v5_eng = getattr(self, "vnext5_engine", None)
+        v5_intel_up: Optional[List[Dict[str, Any]]] = None
         if fwd_cfg:
             base_up = _solve_forward_dc_base_xgs(upcoming_df, aux_df)
             sh_c, sa_c = float(fwd_cfg["scale_h"]), float(fwd_cfg["scale_a"])
             rho_c, diag_c = float(fwd_cfg["rho"]), float(fwd_cfg["delta_diag"])
-            mats_up = [_build_upgraded_dibp_matrix(sh_c * base_up[i, 0], sa_c * base_up[i, 1], rho=rho_c, delta_diag=diag_c) for i in range(len(upcoming_df))]
+            if v5_eng is not None:
+                L0_up = transform_layer0_upcoming(
+                    upcoming_df,
+                    getattr(v5_eng, "layer0_state_", {}),
+                    getattr(self.feature_builder.tracker, "cross_comp_calendar", None),
+                )
+                mats_up, v5_intel_up = v5_eng.predict_matrices_and_intel(
+                    upcoming_df, X_tot, L0_up, base_up, fwd_cfg,
+                    _build_upgraded_dibp_matrix, _extract_dibp_matrix_metrics,
+                    is_upcoming=True,
+                )
+            else:
+                mats_up = [_build_upgraded_dibp_matrix(sh_c * base_up[i, 0], sa_c * base_up[i, 1], rho=rho_c, delta_diag=diag_c) for i in range(len(upcoming_df))]
             stats_up = [_extract_dibp_matrix_metrics(m) for m in mats_up]
             p_ov = np.array([s[5] for s in stats_up], dtype=float)
             p_bt = np.array([s[6] for s in stats_up], dtype=float)
@@ -1147,7 +1181,7 @@ class ChampionBundle:
                 actual_won_side1=None,
                 spec_probs_side1=bt_spec_mat[:, i] if len(bt_spec_mat) else None,
             )
-            out_rows.append({
+            row_dict = {
                 "Country": self.country,
                 "Competition": self.display_name,
                 "Date": str(r.get("Date", "")),
@@ -1177,7 +1211,89 @@ class ChampionBundle:
                 "BTTS_Odds": bt_dec["odds"],
                 "BTTS_Prob": bt_dec["prob"],
                 "BTTS_EV": bt_dec["ev_ratio"],
-            })
+            }
+            if v5_intel_up is not None:
+                v5i = v5_intel_up[i]
+                row_dict.update({
+                    "Direction_Bar_3Way": v5i["dir_bar_3way"],
+                    "Winner_Confidence": v5i["winner_confidence"],
+                    "Dir_Clarity": v5i["dir_clarity"],
+                    "Likely_Total_Int": v5i["likely_total_int"],
+                    "Goal_Consensus": v5i["goal_consensus"],
+                    "Target_Goals_5M": v5i["target_goals_5m"],
+                    "Exp_Total_v5": v5i["exp_total"],
+                    "Goal_Swing": f"±{v5i['goal_swing']:.2f}",
+                    "Goal_Range": v5i["goal_range"],
+                    "Goal_0g_%": v5i["goal_bins"][0],
+                    "Goal_1g_%": v5i["goal_bins"][1],
+                    "Goal_2g_%": v5i["goal_bins"][2],
+                    "Goal_3g_%": v5i["goal_bins"][3],
+                    "Goal_4g_%": v5i["goal_bins"][4],
+                    "Goal_5p_%": v5i["goal_bins"][5],
+                    "Top3_Consensus_Scores": v5i["top3_scores"],
+                    "Model_Agreement": v5i["agreement"],
+                    "Model_Diag": v5i.get("model_diag", {}),
+                })
+            else:
+                _SPEC_LABELS = {
+                    "ENetLogit": "ElasticNet Logistic",
+                    "ENetBin": "ElasticNet Classifier",
+                    "LGBPois": "LightGBM Poisson",
+                    "LGBFact": "LightGBM Factorized BTTS",
+                    "LGBBin": "LightGBM Classifier",
+                    "XGBPois": "XGBoost Poisson",
+                    "XGBFact": "XGBoost Factorized BTTS",
+                    "XGBBin": "XGBoost Classifier",
+                    "HurdleGLM": "Hurdle GLM",
+                    "CatBin": "CatBoost Classifier",
+                    "CatPois": "CatBoost Poisson",
+                    "ETBin": "ExtraTrees Classifier",
+                    "RFBin": "Random Forest",
+                    "MLPNet": "Neural Net MLP",
+                    "RBFSVM": "RBF-Kernel SVM",
+                    "SVMFact": "SVM Factorized BTTS",
+                    "LogFact": "Logistic Factorized BTTS",
+                }
+                _WIN_LABELS = {"Slow": "Long Form", "Med": "Mid Form", "Fast": "Recent Form", "S": "Long Form", "M": "Mid Form", "F": "Recent Form"}
+
+                def _fmt_spec(raw_name: str) -> str:
+                    parts = str(raw_name).split("-", 1)
+                    base = _SPEC_LABELS.get(parts[0], parts[0])
+                    if len(parts) == 2 and parts[1] in _WIN_LABELS:
+                        return f"{base} ({_WIN_LABELS[parts[1]]})"
+                    return base
+
+                if len(tot_spec_mat):
+                    avg_t = float(np.mean(tot_spec_mat[:, i]) * 100.0)
+                    spec_tot_str = f"{len(tot_spec_mat)} Models Avg {avg_t:.1f}% — " + " | ".join(
+                        f"{_fmt_spec(name)}: {float(tot_spec_mat[k, i]) * 100.0:.1f}%"
+                        for k, (name, _) in enumerate(self.tot_models)
+                        if k < len(tot_spec_mat)
+                    )
+                else:
+                    spec_tot_str = "Forward-Coherent Dixon-Coles Matrix (No separate O2.5 tree pool)"
+
+                if len(bt_spec_mat):
+                    avg_b = float(np.mean(bt_spec_mat[:, i]) * 100.0)
+                    spec_bt_str = f"{len(bt_spec_mat)} Models Avg {avg_b:.1f}% — " + " | ".join(
+                        f"{_fmt_spec(name)}: {float(bt_spec_mat[k, i]) * 100.0:.1f}%"
+                        for k, (name, _) in enumerate(self.bt_models)
+                        if k < len(bt_spec_mat)
+                    )
+                else:
+                    spec_bt_str = "Forward-Coherent Dixon-Coles Matrix (No separate BTTS tree pool)"
+
+                row_dict["Model_Diag"] = {
+                    "engine_type": "Oracle vNext.4 (DIBP-MLE)" if fwd_cfg else "Oracle vNext.3 (Encyclopedia Pool)",
+                    "dibp_tot": round(xg_h + xg_a, 2),
+                    "dibp_ov25_pct": round(float(p_ov[i]) * 100.0, 1),
+                    "rec_ov25_pct": round(float(p_ov[i]) * 100.0, 1),
+                    "dibp_btts_pct": round(float(p_bt[i]) * 100.0, 1),
+                    "rec_btts_pct": round(float(p_bt[i]) * 100.0, 1),
+                    "spec_totals": spec_tot_str,
+                    "spec_btts": spec_bt_str,
+                }
+            out_rows.append(row_dict)
         return out_rows
 
 
@@ -1789,6 +1905,8 @@ def run_turnkey_league_pipeline(
             coherent_bayes_w_tot=float(getattr(plugin_cfg, "coherent_bayes_w_tot", 0.08)),
             coherent_bayes_use_l2=bool(getattr(plugin_cfg, "coherent_bayes_use_l2", False)),
             coherent_bayes_w_l2=float(getattr(plugin_cfg, "coherent_bayes_w_l2", 0.70)),
+            enable_vnext5=bool(getattr(plugin_cfg, "enable_vnext5", False)),
+            vnext5_swing_mult=float(getattr(plugin_cfg, "vnext5_swing_mult", 0.56)),
             notes=plugin_cfg.notes,
         )
         cfg_src = "Custom League Plugin"
@@ -1900,11 +2018,34 @@ def run_turnkey_league_pipeline(
     fwd_stats_te: List[Tuple[float, float, float, float, float, float, float, float]] = []
     fwd_base_te: Optional[np.ndarray] = None
 
+    vnext5_eng: Optional[OracleVNext5Engine] = None
+    L0_all: Optional[np.ndarray] = None
+    L0_state_full: Dict[str, Any] = {}
+
     if lg_cfg.forward_coherent_dc:
         forward_dc_cfg, fwd_base_v = _fit_forward_coherent_dc_mle(val_df, aux_val)
         sh_f, sa_f = forward_dc_cfg["scale_h"], forward_dc_cfg["scale_a"]
         best_rho, best_disp = forward_dc_cfg["rho"], 0.0
-        mats_v_f = [_build_upgraded_dibp_matrix(sh_f * fwd_base_v[i, 0], sa_f * fwd_base_v[i, 1], rho=best_rho, delta_diag=forward_dc_cfg["delta_diag"]) for i in range(len(val_df))]
+        if lg_cfg.enable_vnext5:
+            L0_all, L0_state_full = build_layer0_season_phase_features(clean_df, getattr(fb.tracker, "cross_comp_calendar", None))
+            fwd_base_tr = _solve_forward_dc_base_xgs(train_df, aux_df.iloc[:val_start].reset_index(drop=True))
+            vnext5_eng = OracleVNext5Engine(swing_mult=lg_cfg.vnext5_swing_mult).fit(
+                train_df, val_df,
+                X_tot[:val_start], X_tot[val_start:test_start],
+                L0_all[:val_start], L0_all[val_start:test_start],
+                fwd_base_tr, fwd_base_v,
+                forward_dc_cfg, _build_upgraded_dibp_matrix, _extract_dibp_matrix_metrics,
+            )
+            mats_v_f, _ = vnext5_eng.predict_matrices_and_intel(
+                val_df, X_tot[val_start:test_start], L0_all[val_start:test_start], fwd_base_v,
+                forward_dc_cfg, _build_upgraded_dibp_matrix, _extract_dibp_matrix_metrics,
+            )
+            print(
+                f"   [vNext.5] Fitted 3-Head Reconciler | H2 w={np.round(vnext5_eng.w_h2_, 3)} | "
+                f"Festive Prior(parity={vnext5_eng.beta_parity_}, diag={vnext5_eng.beta_diag_})"
+            )
+        else:
+            mats_v_f = [_build_upgraded_dibp_matrix(sh_f * fwd_base_v[i, 0], sa_f * fwd_base_v[i, 1], rho=best_rho, delta_diag=forward_dc_cfg["delta_diag"]) for i in range(len(val_df))]
         stats_v_f = [_extract_dibp_matrix_metrics(m) for m in mats_v_f]
         p_ov_val_uni = np.array([s[5] for s in stats_v_f], dtype=float)
         p_bt_val_uni = np.array([s[6] for s in stats_v_f], dtype=float)
@@ -1989,7 +2130,13 @@ def run_turnkey_league_pipeline(
     if lg_cfg.forward_coherent_dc and forward_dc_cfg is not None:
         fwd_base_te = _solve_forward_dc_base_xgs(test_df, aux_te)
         sh_f, sa_f = forward_dc_cfg["scale_h"], forward_dc_cfg["scale_a"]
-        mats_t_f = [_build_upgraded_dibp_matrix(sh_f * fwd_base_te[i, 0], sa_f * fwd_base_te[i, 1], rho=best_rho, delta_diag=forward_dc_cfg["delta_diag"]) for i in range(n_test)]
+        if vnext5_eng is not None and L0_all is not None:
+            mats_t_f, _ = vnext5_eng.predict_matrices_and_intel(
+                test_df, X_tot[test_start:n], L0_all[test_start:n], fwd_base_te,
+                forward_dc_cfg, _build_upgraded_dibp_matrix, _extract_dibp_matrix_metrics,
+            )
+        else:
+            mats_t_f = [_build_upgraded_dibp_matrix(sh_f * fwd_base_te[i, 0], sa_f * fwd_base_te[i, 1], rho=best_rho, delta_diag=forward_dc_cfg["delta_diag"]) for i in range(n_test)]
         fwd_stats_te = [_extract_dibp_matrix_metrics(m) for m in mats_t_f]
         p_ov_te = np.array([s[5] for s in fwd_stats_te], dtype=float)
         p_bt_te = np.array([s[6] for s in fwd_stats_te], dtype=float)
@@ -2121,6 +2268,14 @@ def run_turnkey_league_pipeline(
         w_full = compute_time_weights(clean_df["Date_Clean"], ref_dt_full, half_life_years=hl)
         full_bt_models.append((nm, _fit_single_specialist(fam, X_bt[:, bt_feat_idx], y_h, y_a, y_bt, w_full)))
 
+    if vnext5_eng is not None and L0_all is not None:
+        fwd_base_full = _solve_forward_dc_base_xgs(clean_df, aux_df.reset_index(drop=True))
+        vnext5_eng.refit_full_for_serving(
+            clean_df, X_tot, L0_all, L0_state_full,
+            base_full=fwd_base_full, forward_dc_cfg=forward_dc_cfg,
+            build_dibp_fn=_build_upgraded_dibp_matrix, extract_metrics_fn=_extract_dibp_matrix_metrics,
+        )
+
     bundle = ChampionBundle(
         league_key=spec.league_key,
         display_name=spec.display_name,
@@ -2142,6 +2297,7 @@ def run_turnkey_league_pipeline(
         trained_through_date=ref_dt_full.strftime("%Y-%m-%d"),
         n_historical_matches=n,
         forward_dc_cfg=forward_dc_cfg,
+        vnext5_engine=vnext5_eng,
     )
     bundle_path = models_dir / "champion_bundle.joblib"
     joblib.dump(bundle, bundle_path, compress=3)
