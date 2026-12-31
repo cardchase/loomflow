@@ -9,7 +9,9 @@ all trained `.joblib` bundles, and reports), while excluding re-installable `.ve
 """
 
 import os
+import shutil
 import sys
+import tempfile
 import zipfile
 import datetime
 
@@ -48,19 +50,21 @@ def create_backup(source_dir: str = '.', dest_dir: str = r'G:\My Drive\Projects'
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     zip_filename = f"Desk-Sports-Backup-{timestamp}.zip"
     zip_path = os.path.join(dest_dir, zip_filename)
+    local_stage_path = os.path.join(tempfile.gettempdir(), zip_filename)
 
     base_folder_in_zip = "Desk - Sports"
 
     print(f"==================================================")
     print(f"Creating project backup: {zip_path}")
     print(f"Source: {source_dir}")
+    print(f"Local Staging: {local_stage_path}")
     print(f"Destination: {zip_path}")
     print(f"==================================================")
 
     total_files = 0
     total_uncompressed_bytes = 0
 
-    with zipfile.ZipFile(zip_path, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+    with zipfile.ZipFile(local_stage_path, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6, allowZip64=True) as zf:
         for root, dirs, files in os.walk(source_dir):
             # Prune excluded directories in-place so os.walk doesn't descend into them
             dirs[:] = [
@@ -92,14 +96,20 @@ def create_backup(source_dir: str = '.', dest_dir: str = r'G:\My Drive\Projects'
                 except Exception as e:
                     print(f"Warning: could not add {rel_path}: {e}")
 
-    # Integrity verification
-    print("\nVerifying zip integrity...")
-    with zipfile.ZipFile(zip_path, 'r') as zf:
+    # Integrity verification on local NTFS before copying to Google Drive virtual mount
+    print("\nVerifying zip integrity (local staging)...")
+    with zipfile.ZipFile(local_stage_path, 'r') as zf:
         bad_file = zf.testzip()
         if bad_file:
             raise RuntimeError(f"Integrity check failed on: {bad_file}")
 
-    compressed_size = os.path.getsize(zip_path)
+    compressed_size = os.path.getsize(local_stage_path)
+    print(f"Copying verified archive ({compressed_size / (1024 * 1024):.2f} MB) to Google Drive: {zip_path}")
+    shutil.copy2(local_stage_path, zip_path)
+    try:
+        os.remove(local_stage_path)
+    except OSError:
+        pass
 
     print("\n==================================================")
     print("BACKUP COMPLETED SUCCESSFULLY!")
