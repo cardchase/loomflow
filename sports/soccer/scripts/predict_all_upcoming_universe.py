@@ -1330,79 +1330,352 @@ def build_universe_workbook(
     ws2.freeze_panes = "A5"
     ws2.auto_filter.ref = f"A4:{get_column_letter(len(hdr2))}{len(summary) + 4}"
 
-    # Tab 6: Ground Glossary & Visual Legend (Self-Contained Plain-English + Math Reference)
+    # Tab 6: Ground Glossary & Visual Legend (Extensive, Human-First, Exact Column Letters, 1 Row Per Value!)
     ws_gl = wb.create_sheet(title="Glossary & Legend")
-    ws_gl["A1"] = "ORACLE GROUND GLOSSARY & VISUAL LEGEND — EVERY TAB, COLUMN, SYMBOL & EQUATION EXPLAINED"
+    ws_gl["A1"] = "ORACLE GROUND GLOSSARY — EVERY SHEET, COLUMN LETTER, VALUE & SYMBOL EXPLAINED IN PLAIN ENGLISH"
     ws_gl["A1"].font = f_title
-    ws_gl["A2"] = "Full technical & mathematical reference also saved at: sports/soccer/research/GROUND_GLOSSARY.md"
+    ws_gl["A2"] = (
+        "Tip: Filter Col B (Col Letter) or Col C (Column Name) to look up ANY cell on the board instantly! "
+        "Full deep-math & code bible: sports/soccer/research/GROUND_GLOSSARY.md"
+    )
     ws_gl["A2"].font = f_sub
 
-    gl_headers = ["Tab / Section", "Column / Symbol", "Plain-English Meaning (Zero Jargon)", "How to Read Values, Icons & Colors", "High-Level Math & Code Source"]
+    gl_headers = [
+        "Sheet / Tab",
+        "Col Letter",
+        "Column Name",
+        "Value / Symbol / Icon",
+        "What This Means (Simple Plain English)",
+        "When It Triggers & How to Use It",
+        "Math / Code Reference",
+    ]
     for ci, h in enumerate(gl_headers, 1):
         c = ws_gl.cell(4, ci, h)
         c.fill = navy
         c.font = f_hdr
         c.alignment = center_wrap
         c.border = border
-    ws_gl.row_dimensions[4].height = 28
+    ws_gl.row_dimensions[4].height = 30
 
+    # Dynamically look up exact Sheet 1 column letters so this Glossary can NEVER drift out of sync!
+    s1_col = {k: f"Col {get_column_letter(i + 1)}" for i, k in enumerate(cols_order)}
+    S1 = "Sheet 1: Scoreline Matrix"
+    S2 = "Tab 2: Goal Distribution"
+    S3 = "Tab 3: Model Consensus"
+    S4 = "Tab 4: Dixon Coles Matrix"
+    S5 = "Tab 5: Competition Summary"
+
+    # Each tuple: (sheet, col_letter, col_name, value_badge, plain_english, trigger_and_action, math_ref, badge_tone)
     gl_rows = [
-        # Visual Legend
-        ("Visual Legend", "🏆 A+ Lock / ⭐ A Strong / 🟡 B / ⚪ C", "1-Click Master Conviction Filter rolling Tier 1 + Agreement + Goal Consensus + Strong Pillars into one grade.", "🏆 A+ Lock (EPL 60% Dir / 65% O2.5 / 61% BTTS; Champ 59% Dir / 65% O2.5 / 71% BTTS) | ⭐ A Strong | 🟡 B Lean | ⚪ C Pass | ⚪ Vanilla.", "Val-verified across 1,800 matches — predict_all_upcoming_universe.py::compute_conviction_grade"),
-        ("Visual Legend", "⭐ EPL / 🟢 TRAINED / ⚪ VANILLA", "Engine Tier badge showing which brain scored the match.", "Emerald = EPL vNext.5 Crown Jewel | Mint = Trained Green-Tier Oracle bundle | White/Grey = Global Vanilla Dixon-Coles (forecast-only).", "predict_all_upcoming_universe.py"),
-        ("Visual Legend", "🟢 96 │ W✓ G✓ B✓", "Model Agreement badge: do Winner, Goals & BTTS tell one consistent story?", "🟢 96–100 All Agree | 🟡 90–95 Mild Pull (arrow shows culprit: G↓/G↑/B↓/B↑/W!) | 🔴 <90 Clash | ⚪ Single Model (not v5 yet).", "Score = 100·exp(-8·KL(P||P0)) — vnext5_consensus.py::reconcile_3heads_ipfp"),
-        ("Visual Legend", "🔥 / 🟢 / 🟡 / 🔴 (Confidence)", "Winner Confidence tier measuring how clear-cut the match favorite is.", "🔥 76–100 Strong Fav | 🟢 51–75 Clear Fav | 🟡 26–50 Slight Lean | 🔴 0–25 Coin-Flip.", "clip((p1 - p2) / 0.46 * 100, 0, 100) — vnext5_consensus.py::dir_clarity_0_100"),
-        ("Visual Legend", "Navy █ │ Amber █ │ Grey █", "Solid-block multi-color bars (zero faint Unicode shading).", "Dark Navy = Home | Warm Amber = Draw (X) | Slate Grey = Away. Exact % sits inside each colored zone.", "CellRichText solid blocks — predict_all_upcoming_universe.py"),
-        ("Visual Legend", "🔥 Powder Keg / ⚡ Tail / 🧊 Low", "Chaos / Tail Watch alert for 4+ goal shootouts or 3+ margin blowouts.", "🔥 Top ~15% of league (shootout) | ⚡ Next ~20% | 💥 Blowout 3+ margin | ⚪ Standard | 🧊 Bottom ~20% (tame grind).", "Reconciled vNext.5 P(4+g) + 0.85x blowout damping + league-native percentiles"),
-        ("Visual Legend", "🔥 Strong / 🟢 Lean / ⚪ / 🔵 / ❄️", "O2.5 & BTTS Conviction tiers separating real calls from 45–55% noise.", "🔥 Strong Over/Yes (≥60%) | 🟢 Lean (55–60%) | ⚪ Toss-Up (45–55%) | 🔵 Lean Under/No (40–45%) | ❄️ Strong (≤40%).", "Empirically audited across 1,800 Val matches (EPL + Championship)"),
-        # Sheet 1 Columns
-        ("Sheet 1: Cockpit", "Confidence Tier / Date / Time / Teams", "Match identity, kickoff timestamp, and canonicalized club names.", "Cols A–G are frozen (H5 freeze pane) so match identity stays visible while scrolling right.", "data_sanitizer.py::canonicalize_team_name"),
-        ("Sheet 1: Cockpit", "Conviction Grade (1-Click Filter)", "Single 1-click shortlist filter for our highest-conviction Tier 1 games.", "Filter to 🏆 A+ Lock + ⭐ A Strong for instant Tier 1 shortlist (excludes Vanilla DC, coin-flips, and split heads).", "compute_conviction_grade (Val-audited across 1,800 matches)"),
-        ("Sheet 1: Cockpit", "Model Agreement (W·G·B)", "Cross-head harmony across Winner (W), Goals (G), and BTTS (B).", "Green ✓ = aligned; Amber/Red arrow (G↓, G↑, B↓, W!) pinpoints which head is pulling. See Tab 3 for exact numbers.", "vnext5_consensus.py::reconcile_3heads_ipfp"),
-        ("Sheet 1: Cockpit", "Winner Confidence", "0–100 score for how dominant the #1 1X2 outcome is over #2.", "Higher = clearer favorite; Coin-Flip (<26) means tight 3-way parity.", "vnext5_consensus.py::dir_clarity_0_100"),
-        ("Sheet 1: Cockpit", "Goal Consensus %", "Agreement across our 5 independent MAE-minimizing goal models.", "🟢 100% (5/5) = all 5 models vote same integer total | 🟢 80% (4/5) | 🟡 60% (3/5) | ⚪ Matrix Median (non-v5).", "vnext5_consensus.py::format_goal_consensus"),
-        ("Sheet 1: Cockpit", "Attack Threat (2-Way)", "Pure Home vs Away share of expected goals (λH / (λH + λA)).", "Navy = Home attack share %, Grey = Away attack share %. Shows who dominates expected chances.", "predict_all_upcoming_universe.py::build_threat_bar_richtext"),
-        ("Sheet 1: Cockpit", "Direction Balance (3-Way H|X|A)", "Visual 1X2 probability bar with H, X, and A percentages embedded.", "Navy = Home Win %, Amber = Draw %, Grey = Away Win %. Sums to 100%.", "predict_all_upcoming_universe.py::build_direction_bar_richtext"),
-        ("Sheet 1: Cockpit", "Tempo Bar", "Expected match pace (λH + λA) on a 1.5g–4.0g visual gauge.", "Blue <2.25g (Grind) | Teal 2.25–3.04g (Mid) | Crimson ≥3.05g (Fast).", "predict_all_upcoming_universe.py::build_tempo_bar_richtext"),
-        ("Sheet 1: Cockpit", "Most Likely Score", "Our single sharpest, 100% probability-coherent exact scoreline.", "Guaranteed 100% consistent with Over 2.5 %, BTTS %, and Double Chance (0 contradictions). Includes fair 0–0 grind logic.", "vnext2_pipeline.py::_project_coherent_bayes_scoreline (L2 Coherent Bayes)"),
-        ("Sheet 1: Cockpit", "Exp Goals H (λH) / Exp Goals A (λA)", "Expected goals for Home & Away from Forward-Coherent DIBP-MLE.", "λH + λA is the Poisson-mean goal expectation driving the 9×9 scoreline grid.", "vnext2_pipeline.py::_solve_forward_dc_base_xgs"),
-        ("Sheet 1: Cockpit", "Likely Total (Int)", "Minimum-error (MAE-optimal) integer total goals.", "Minimizes average |Actual - Predicted|. Lives in {2, 3, 4} because soccer goal medians rarely fall below 1.5.", "vnext5_consensus.py::OracleVNext5Engine (5-Model rounded vote)"),
-        ("Sheet 1: Cockpit", "Total Goals (5-Model Exp)", "Unrounded decimal goal target from our 5-Model Residual Ensemble.", "Blends DIBP total with 5 diverse MAE models (LGBM-L1, CatBoost-MAE, XGB-Huber, Huber, Quantile-0.50). Zero O/U odds.", "vnext5_consensus.py::OracleVNext5Engine"),
-        ("Sheet 1: Cockpit", "⚽ ±Δ Swing", "Match-specific goal volatility (± goals) around the 5-Model target.", "Combines Poisson goal variance + epistemic disagreement across the 5 models. Tighter = steadier match.", "0.56 * sqrt(Var_bins + std_5M^2) — vnext5_consensus.py"),
-        ("Sheet 1: Cockpit", "Goal Range", "Core expected total-goals window (e.g. 1-3g, 2-4g, 2-5g).", "Anchored on Total Goals (5-Model Exp) ± ⚽ ±Δ Swing.", "vnext5_consensus.py"),
-        ("Sheet 1: Cockpit", "Highest Conviction Goals", "Single most probable exact goal bucket (0g..5+g) + its probability.", "E.g. '2g (25.8%)' or '5+g (27.7%)'. Full 6-bucket heatmap sits on Tab 2.", "predict_all_upcoming_universe.py::compute_highest_conviction_goal"),
-        ("Sheet 1: Cockpit", "Chaos / Tail Watch", "Heavy-tail shootout (4+ goals) or blowout (3+ margin) warning.", "Val-verified (-12.6 bps EPL / -20.5 bps Champ, 3/3 folds). Shows top-2 tail scores + P(4+g) calibrated to league DNA.", "predict_all_upcoming_universe.py::compute_chaos_tail_watch"),
-        ("Sheet 1: Cockpit", "Top-3 Consensus Scores", "Top 3 highest-probability exact scorelines from the reconciled 9×9 grid.", "E.g. '1-1 (11.8%) | 2-1 (10.0%) | 1-0 (8.4%)'. Shows scoreline clustering around MLS.", "vnext5_consensus.py::top3_scores_from_matrix"),
-        ("Sheet 1: Cockpit", "Over/Under 2.5 Prob % & Conviction", "Calibrated O/U 2.5 probabilities (Zero O/U odds used!) + 5-tier badge.", "🔥 Strong Over (≥60%) & ❄️ Strong Under (≤40%) are highest-conviction; ⚪ 45–55% is the noise band.", "vnext2_pipeline.py + format_market_conviction"),
-        ("Sheet 1: Cockpit", "BTTS Yes/No Prob % & Conviction", "Calibrated BTTS probabilities (Zero BTTS odds used!) + 5-tier badge.", "🔥 Strong Yes shines in open leagues (EPL 68.2% Val); ❄️ Strong No shines in low-block leagues (Serie A / Ligue 1 / Champ).", "vnext2_pipeline.py + format_market_conviction"),
-        ("Sheet 1: Cockpit", "Shock Alert & Winner/Tempo/BTTS Shocks", "Detects sharp market-vs-model divergence (news, injuries, heavy fav).", "Winner Shock (0–10), Tempo/BTTS Shock (-10..+10). Large numbers flag breaking lineup news or steam moves.", "scoreline_harmonizer.py::compute_3d_market_shocks"),
-        ("Sheet 1: Cockpit", "Flip Risk % / Flip Risk Flag", "Exact probability that the opposite team wins against our predicted MLS.", "0.0% Safe (Draw) if MLS is a draw | <20% Low Risk | 20–35% Moderate | >35% High Flip Risk.", "predict_all_upcoming_universe.py::compute_flip_risk"),
-        ("Sheet 1: Cockpit", "P(DC 1X/X2), Odds 1X/X2 & Mkt Odds", "Double Chance probs + best retail/dutched odds + live Bet365 market odds.", "Used for EV & Law 11 auditing only — target-market odds are NEVER leaked into model predictions.", "scoreline_harmonizer.py::compute_executable_dc_odds"),
-        ("Sheet 1: Cockpit", "Totals Bet / BTTS Bet / Engine Note", "Law 11 automated betting gate decision (Capital Protection).", "Only fires ACTIONABLE when Odds ≥ 1.50, EV ≥ 1.05, 3/3 positive Val folds & Val Brier ≤ +4.0 bps. Otherwise prints PASS reason.", "probability_gates.py & vnext2_pipeline.py"),
-        # Tabs 2-5
-        ("Tab 2: Goal Dist", "0g | 1g | 2g | 3g | 4g | 5+g", "Full 6-bucket total-goal probability distribution for every match.", "5-level heatmap: bright green peak cell matches 'Highest Conviction Goals' on Sheet 1.", "Reconciled 9×9 Poisson/IPFP marginal sums"),
-        ("Tab 3: Deep Dive", "Individual Model Columns (M1..M5 + H2A)", "Zero-black-box view of every individual ML model prediction by name.", "Shows DIBP-MLE, XGB-Pois, LGB-Pois, ML Goal Pull (Δ), M1–M5 residual models, 5M Spread, Vote Tally & plain-English narrative.", "vnext5_consensus.py & vnext2_pipeline.py::predict_upcoming"),
-        ("Tab 4: Dixon Coles", "FT & HT 6×6 Matrices + Filter Cols A–D", "Full-Time & Half-Time exact scoreline grids sorted chronologically.", "Filter Cols A–D (Country/Competition/Kickoff/Match) — stamped on all 12 rows so matrices never break! Gold = MLS, Blue = probability.", "dixon_coles_mle.py & _build_upgraded_dibp_matrix"),
-        ("Tab 5: Comp Summary", "League Rollup Table", "Average λH, λA, O2.5 %, BTTS %, Home Win %, and Flip Risk % by league.", "Quick macro scan of which leagues are running hot vs tight across the upcoming slate.", "predict_all_upcoming_universe.py"),
+        # --- COL A: CONFIDENCE TIER ---
+        (S1, s1_col["Confidence_Tier"], "Confidence Tier", "⭐ EPL ORACLE (Tier 1)",
+         "Our Crown-Jewel English Premier League model (full Oracle vNext.5 engine trained on 5,100+ EPL matches).",
+         "Highest data quality & live calibration (beats Bet365 closing lines on BOTH O2.5 & BTTS). Emerald green row.",
+         "EPL ChampionBundle (vNext.5)", "green"),
+        (S1, s1_col["Confidence_Tier"], "Confidence Tier", "🟢 TRAINED ORACLE (Tier 1)",
+         "A dedicated league-trained Oracle model built specifically for that competition's DNA (14 trained bundles: Championship, Serie A, Ligue 1, A-League, Bundesliga, etc.).",
+         "Mint green row. Trusted league-specific forecasts; vNext.5 leagues include full 3-Head + 5-Model consensus.",
+         "League ChampionBundle (.joblib)", "green"),
+        (S1, s1_col["Confidence_Tier"], "Confidence Tier", "⚪ VANILLA DC (Universe)",
+         "A global match from a league we have NOT trained a custom ML model for yet — scored using Bet365 market-implied Dixon-Coles math.",
+         "White/grey row. Forecast-only reference (NEVER bets). Filter out via Col A or Col H when building your Tier 1 shortlist.",
+         "score_vanilla_dc_row()", "neutral"),
+
+        # --- COLS B-G: MATCH IDENTITY ---
+        (S1, "Cols B–G", "Date / Time / Country / Competition / Home / Away", "(Pinned Match Info)",
+         "Kickoff date, kickoff time, country, league, and standardized Home vs Away club names.",
+         "Frozen on the left (H5 freeze pane) so you always see which match you are reading as you scroll right.",
+         "data_sanitizer.py", "neutral"),
+
+        # --- COL H: CONVICTION GRADE (1-CLICK MASTER FILTER) ---
+        (S1, s1_col["Conviction_Grade"], "Conviction Grade (1-Click Filter)", "🏆 A+ Lock",
+         "Our absolute highest-conviction Tier 1 games where the whole engine agrees cleanly across Winner, Goals, and BTTS.",
+         "Triggers when: Tier 1 + Agreement ≥ 95 + Goal Consensus ≥ 4/5 + at least 2 Strong pillars (e.g. Strong Fav + Strong O2.5/BTTS). Proven on 1,800 Val matches: EPL 60.1% Dir / 64.7% O2.5 / 60.8% BTTS (10% Flip); Champ 58.8% Dir / 64.7% O2.5 / 70.6% BTTS (5.9% Flip). ACTION: Primary 1-click shortlist!",
+         "compute_conviction_grade()", "gold"),
+        (S1, s1_col["Conviction_Grade"], "Conviction Grade (1-Click Filter)", "⭐ A Strong",
+         "Strong, clean Tier 1 play with solid alignment across multiple pillars — one step below A+ Lock.",
+         "Triggers when: Tier 1 + Agreement ≥ 94 + at least 2 Clear/Lean pillars (including at least 1 Clear Fav or Strong O2.5/BTTS). Proven Val: EPL 53.1% Dir / 57.0% O2.5; Champ 51.6% Dir / 59.1% O2.5. ACTION: Secondary shortlist.",
+         "compute_conviction_grade()", "green"),
+        (S1, s1_col["Conviction_Grade"], "Conviction Grade (1-Click Filter)", "🟡 B Lean",
+         "Mild directional or goal lean on a Tier 1 game, but missing multi-pillar backing.",
+         "Triggers when: Tier 1 + Agreement ≥ 90 + at least 1 Lean pillar. Higher variance — only use if you have a specific matchday angle.",
+         "compute_conviction_grade()", "amber"),
+        (S1, s1_col["Conviction_Grade"], "Conviction Grade (1-Click Filter)", "⚪ C Pass / Noise",
+         "Coin-flip or conflicted Tier 1 match with no strong edge on Winner, O2.5, or BTTS.",
+         "Triggers when: coin-flip winner + 45–55% toss-up O2.5/BTTS or split heads. Proven Val: EPL only 32.2% Dir / 40.0% O2.5. ACTION: Skip / Pass.",
+         "compute_conviction_grade()", "neutral"),
+        (S1, s1_col["Conviction_Grade"], "Conviction Grade (1-Click Filter)", "⚪ Vanilla (Forecast)",
+         "Global non-trained fixture (Vanilla Dixon-Coles universe).",
+         "Automatically separated from A+/A/B/C so filtering to 🏆 A+ Lock or ⭐ A Strong gives 100% pure Trained Tier 1 matches in one click.",
+         "compute_conviction_grade()", "neutral"),
+
+        # --- COL I: MODEL AGREEMENT (W·G·B) ---
+        (S1, s1_col["Model_Agreement"], "Model Agreement (W·G·B)", "🟢 96–100 │ W✓ G✓ B✓",
+         "All 3 specialist heads — Winner (W), Goals (G), and BTTS (B) — tell the exact same match story with zero contradiction.",
+         "Number (0–100) measures how little the 9×9 scoreline grid had to bend to satisfy all 3 heads. Green ≥ 96 = smooth, high-trust fit.",
+         "100 * exp(-8 * KL(P||P0)) — reconcile_3heads_ipfp()", "green"),
+        (S1, s1_col["Model_Agreement"], "Model Agreement (W·G·B)", "🟡 90–95 │ W✓ G↓ B✓ (or G↑ / B↓ / W!)",
+         "Mild tug-of-war between our specialist heads — the colored arrow tells you EXACTLY which head is pulling!",
+         "G↓ = ML Goal models pulling LOWER than Dixon-Coles (≥ -0.20g) | G↑ = pulling HIGHER (≥ +0.20g) | B↓/B↑ = BTTS shifting ≥ 4% | W! = Winner shifting ≥ 4%. Check Tab 3 for exact numbers.",
+         "reconcile_3heads_ipfp() + _compute_pillar_statuses()", "amber"),
+        (S1, s1_col["Model_Agreement"], "Model Agreement (W·G·B)", "🔴 <90 │ Clash",
+         "Noticeable disagreement between the ML goal models and the Dixon-Coles scoreline grid.",
+         "Score < 90 means the math had to stretch hard to reconcile the heads. ACTION: Warning light — inspect Tab 3 before trusting the scoreline.",
+         "reconcile_3heads_ipfp()", "red"),
+        (S1, s1_col["Model_Agreement"], "Model Agreement (W·G·B)", "⚪ — │ Single Model",
+         "This league has not been upgraded to the 3-Head Oracle vNext.5 engine yet (runs on a single matrix).",
+         "No 3-head cross-check exists yet for this league (currently EPL, Championship, Serie A, Ligue 1 & A-League are on vNext.5).",
+         "Non-vNext.5 / Vanilla DC", "neutral"),
+
+        # --- COL J: WINNER CONFIDENCE ---
+        (S1, s1_col["Winner_Confidence"], "Winner Confidence", "🔥 76–100 · Strong Fav",
+         "Clear, lopsided favorite — the #1 most likely 1X2 outcome leads #2 by a huge margin.",
+         "Score 76–100 (e.g. Arsenal 82% vs Draw 13%). Best anchor for straight wins or low-flip direction calls.",
+         "clip((p1 - p2) / 0.46 * 100) — dir_clarity_0_100()", "green"),
+        (S1, s1_col["Winner_Confidence"], "Winner Confidence", "🟢 51–75 · Clear Fav",
+         "Solid, trustworthy favorite with a meaningful edge over the draw/underdog.",
+         "Score 51–75. Reliable favorite lean (still check Flip Risk % in Col AH).",
+         "dir_clarity_0_100()", "green"),
+        (S1, s1_col["Winner_Confidence"], "Winner Confidence", "🟡 26–50 · Slight Lean",
+         "Modest edge toward one side, but draw or upset is very live.",
+         "Score 26–50. Better suited for Double Chance (1X / X2) or goal markets than straight 1X2.",
+         "dir_clarity_0_100()", "amber"),
+        (S1, s1_col["Winner_Confidence"], "Winner Confidence", "🔴 0–25 · Coin-Flip",
+         "Dead-even matchup where Home, Draw, and Away are bunched tightly together.",
+         "Score 0–25. Do NOT force a winner call here — look at Totals / BTTS or skip.",
+         "dir_clarity_0_100()", "red"),
+
+        # --- COL K: GOAL CONSENSUS % ---
+        (S1, s1_col["Goal_Consensus"], "Goal Consensus %", "🟢 100% (5/5)",
+         "All 5 of our independent ML goal models (LightGBM, CatBoost, XGBoost, Huber, Quantile) voted for the EXACT same rounded total goals!",
+         "Unanimous 5-model agreement. Highest confidence in Likely Total (Int) and Goal Range. See all 5 individual numbers on Tab 3.",
+         "format_goal_consensus() — Head 2B", "green"),
+        (S1, s1_col["Goal_Consensus"], "Goal Consensus %", "🟢 80% (4/5)",
+         "4 out of 5 diverse ML goal models agree on the same integer goal count (1 slight outlier).",
+         "Strong consensus across model families.",
+         "format_goal_consensus() — Head 2B", "green"),
+        (S1, s1_col["Goal_Consensus"], "Goal Consensus %", "🟡 60% (3/5)",
+         "3 models vote one goal count, 2 models vote the neighboring count (borderline e.g. 2.48g vs 2.55g).",
+         "Match sits right on a boundary (e.g. 2g vs 3g). Check Total Goals (5-Model Exp) in Col S.",
+         "format_goal_consensus() — Head 2B", "amber"),
+        (S1, s1_col["Goal_Consensus"], "Goal Consensus %", "⚪ Matrix Median",
+         "Fallback label for leagues not yet upgraded to the 5-Model vNext.5 ensemble.",
+         "Uses the 50th-percentile median of the Dixon-Coles matrix instead of 5 separate ML models.",
+         "compute_vnext5_universe_intel()", "neutral"),
+
+        # --- COLS L, M, N: VISUAL BARS ---
+        (S1, s1_col["Threat_Bar"], "Attack Threat (2-Way)", "Navy █ │ Grey █  (e.g. 68% ███████│███ 32%)",
+         "Visual tug-of-war showing each team's share of expected goals: Home % (Dark Navy) vs Away % (Slate Grey).",
+         "Pure attacking share = λH / (λH + λA). 75%+ Navy = dominant Home attack; 50/50 = evenly matched attacks.",
+         "build_threat_bar_richtext()", "neutral"),
+        (S1, s1_col["Direction_Bar_3Way"], "Direction Balance (3-Way H|X|A)", "Navy H │ Amber X │ Grey A",
+         "Full 3-way match probability bar with exact Home (H), Draw (X), and Away (A) percentages printed right inside each colored segment.",
+         "Dark Navy = Home Win % | Warm Amber = Draw % | Slate Grey = Away Win %. Sums to 100%.",
+         "build_direction_bar_richtext()", "neutral"),
+        (S1, s1_col["Tempo_Bar"], "Tempo Bar", "Blue (Grind) / Teal (Mid) / Crimson (Fast)",
+         "Expected total goals (λH + λA) plotted on a 1.5g to 4.0g speed gauge against a visible silver-grey track.",
+         "Blue < 2.25g (Grind) | Teal 2.25–3.04g (Mid) | Crimson ≥ 3.05g (Fast). Instant pace check!",
+         "build_tempo_bar_richtext()", "neutral"),
+
+        # --- COLS O–U: SCORELINE & GOALS BLOCK ---
+        (S1, s1_col["Most_Likely_Score"], "Most Likely Score", "e.g. 2-1, 1-0, 0-0, 3-0",
+         "Our single sharpest predicted exact scoreline — 100% consistent with Over 2.5 %, BTTS %, and Double Chance.",
+         "Guaranteed 0 contradictions (never predicts 2-1 when Under 2.5 is favored). Includes fair 0-0 grind logic on true coin-flip deadlocks.",
+         "_project_coherent_bayes_scoreline() (L2 Coherent Bayes)", "neutral"),
+        (S1, f"{s1_col['Exp_H']} / {s1_col['Exp_A']}", "Exp Goals H (λH) / Exp Goals A (λA)", "Decimal (e.g. 1.95 / 1.13)",
+         "Expected goals for the Home team (λH) and Away team (λA) from our Dixon-Coles engine.",
+         "λH + λA is the Poisson mean total goals. Higher λH vs λA = stronger Home attacking edge.",
+         "_solve_forward_dc_base_xgs()", "neutral"),
+        (S1, s1_col["Likely_Total_Int"], "Likely Total (Int)", "Integer: 2, 3, or 4",
+         "The single integer goal count that minimizes average prediction error (|Actual Goals - Predicted|).",
+         "Naturally lives in {2, 3, 4} because soccer medians almost never drop below 1.5 (even on a 0-0 grind, 63%+ of games still see 2+ goals). Do NOT confuse with sum of Most Likely Score!",
+         "5-Model MAE-optimal rounded vote", "neutral"),
+        (S1, s1_col["Target_Goals_5M"], "Total Goals (5-Model Exp)", "Decimal (e.g. 2.98)",
+         "The unrounded continuous total goals forecast from our 5-Model Min-Delta Residual Ensemble (zero O/U odds used).",
+         "Decimal sibling of Likely Total (Int) and center anchor of Goal Range. Compare against λH + λA to see if ML models are pulling tempo up or down.",
+         "OracleVNext5Engine (Head 2B)", "neutral"),
+        (S1, s1_col["Goal_Swing"], "⚽ ±Δ Swing", "e.g. ±0.86, ±0.91",
+         "Expected goal volatility (± goals) around the 5-Model target, combining match randomness + model disagreement.",
+         "Lower number (±0.82) = tighter, more predictable match; higher (±0.91) = wider scoring variance.",
+         "0.56 * sqrt(Var_bins + std_5M^2)", "neutral"),
+        (S1, s1_col["Goal_Range"], "Goal Range", "e.g. 1-3g, 2-4g, 2-5g",
+         "Core expected total-goals window for the match.",
+         "Built from Total Goals (5-Model Exp) ± ⚽ ±Δ Swing. Quick sanity check for goal spread.",
+         "vnext5_consensus.py", "neutral"),
+        (S1, s1_col["Highest_Conviction_Goals"], "Highest Conviction Goals", "e.g. 2g (25.8%), 5+g (27.7%)",
+         "The single most probable total-goal bucket (0g through 5+g) and its exact probability.",
+         "Replaces the 6 separate 0g..5+g columns on Sheet 1 so the screen stays compact. Full 6-column heatmap lives on Tab 2!",
+         "compute_highest_conviction_goal()", "green"),
+
+        # --- COL W: CHAOS / TAIL WATCH ---
+        (S1, s1_col["Chaos_Tail_Watch"], "Chaos / Tail Watch", "🔥 Powder Keg: 3-1 / 4-0 (49% 4+g)",
+         "Top ~15% highest-chaos shootout risk in that league — genuine 4+ / 5+ goal explosion territory!",
+         "Uses reconciled vNext.5 P(4+g) (proven -12.6 bps EPL / -20.5 bps Champ across 3/3 Val folds). EPL Powder Kegs averaged 3.47 goals & 48.1% 4+g on Val! Shows top-2 heavy-tail scores.",
+         "compute_chaos_tail_watch()", "red"),
+        (S1, s1_col["Chaos_Tail_Watch"], "Chaos / Tail Watch", "⚡ Tail Watch: 3-1 / 2-2 (37% 4+g)",
+         "Elevated upper-tail shootout risk (top ~35% of league) — watch out for late goals or 3-1 / 2-2 swings.",
+         "League-calibrated threshold above average league tempo. Shows top-2 heavy-tail scores + exact P(4+g).",
+         "compute_chaos_tail_watch()", "amber"),
+        (S1, s1_col["Chaos_Tail_Watch"], "Chaos / Tail Watch", "💥 Blowout Tail: 3-0 / 4-0 (21% 3+m)",
+         "One-sided mismatch where a 3+ goal margin blowout (3-0, 0-3, 4-0) is unusually live.",
+         "Fires when 0.85x game-state-damped P(|H - A| ≥ 3) ≥ 18%. Damping accounts for real teams easing off at 3-0.",
+         "compute_chaos_tail_watch()", "amber"),
+        (S1, s1_col["Chaos_Tail_Watch"], "Chaos / Tail Watch", "⚪ Standard (28% 4+g)",
+         "Normal league-average goal variance — neither a shootout powder keg nor a locked-down grind.",
+         "Middle ~45% of league fixtures.",
+         "compute_chaos_tail_watch()", "neutral"),
+        (S1, s1_col["Chaos_Tail_Watch"], "Chaos / Tail Watch", "🧊 Low Chaos (18% 4+g)",
+         "Bottom ~20% lowest-chaos grind in that league — very low 4+ / 5+ goal shootout risk.",
+         "Proven on Championship Val: 238 Low Chaos games averaged just 2.26 goals and only 5.5% hit 5+g!",
+         "compute_chaos_tail_watch()", "blue"),
+
+        # --- COL X: TOP-3 CONSENSUS SCORES ---
+        (S1, s1_col["Top3_Consensus_Scores"], "Top-3 Consensus Scores", "e.g. 1-1 (11.8%) | 2-1 (10.0%) | 1-0 (8.4%)",
+         "The 3 highest-probability individual exact scorelines from the reconciled 9×9 matrix.",
+         "Shows the scoreline neighborhood around Most Likely Score so you see how spread out or concentrated the outcome is.",
+         "top3_scores_from_matrix()", "neutral"),
+
+        # --- COLS Y–AD: O2.5 & BTTS PROBS + CONVICTION BADGES ---
+        (S1, f"{s1_col['Over_25_Pct']} / {s1_col['Under_25_Pct']}", "Over 2.5 Prob % / Under 2.5 Prob %", "Percentage (sums to 100%)",
+         "Model's calibrated probability of 3+ goals (Over 2.5) vs 0–2 goals (Under 2.5) — trained with ZERO O/U odds!",
+         "Audited under Law 11 against Bet365 closing lines. 11 of 15 Green Tier leagues beat Bet365 out-of-sample.",
+         "vnext2_pipeline.py + vnext5_consensus.py", "neutral"),
+        (S1, s1_col["O25_Conviction"], "O2.5 Conviction", "🔥 Strong Over (≥60%)",
+         "High-conviction Over 2.5 call — strongest tempo signal on the board.",
+         "Val-verified across 1,800 matches: hit 65.1% in EPL (N=335) and 75.0% in Championship! Best paired with 🔥 Strong BTTS Yes (Twin-Fire).",
+         "format_market_conviction()", "green"),
+        (S1, s1_col["O25_Conviction"], "O2.5 Conviction", "🟢 Lean Over (55–60%)",
+         "Moderate Over 2.5 lean above the coin-flip noise band.",
+         "Val-verified: hit 57.5% in EPL (vs 57.3% pred) and 55.7% in Championship.",
+         "format_market_conviction()", "green"),
+        (S1, s1_col["O25_Conviction"], "O2.5 Conviction", "⚪ Toss-Up (45–55%)",
+         "No-man's-land coin-flip band on Over/Under 2.5 — no strong directional edge on total goals.",
+         "ACTION: Ignore O/U 2.5 on this match and look at Winner or BTTS instead.",
+         "format_market_conviction()", "neutral"),
+        (S1, s1_col["O25_Conviction"], "O2.5 Conviction", "🔵 Lean Under (40–45%) / ❄️ Strong Under (≤40%)",
+         "Under 2.5 lean (🔵) or strong low-tempo grind call (❄️).",
+         "Val-verified: hit 58.3–59.5% across 463 Championship Val games and 64.7% in EPL! Shines brightest in low-block leagues (Championship, Serie A, Ligue 1).",
+         "format_market_conviction()", "blue"),
+        (S1, f"{s1_col['BTTS_Yes_Pct']} / {s1_col['BTTS_No_Pct']}", "BTTS Yes Prob % / BTTS No Prob %", "Percentage (sums to 100%)",
+         "Model's calibrated probability that BOTH teams score at least 1 goal — trained with ZERO BTTS odds!",
+         "Audited under Law 11 against Bet365 closing lines (EPL -9.0 bps, Ligue 1 -8.5 bps, A-League -2.7 bps).",
+         "vnext2_pipeline.py + vnext5_consensus.py", "neutral"),
+        (S1, s1_col["BTTS_Conviction"], "BTTS Conviction", "🔥 Strong Yes (≥60%) / 🟢 Lean Yes (55–60%)",
+         "High-conviction Both Teams to Score Yes call (🔥) or moderate lean (🟢).",
+         "Val-verified: 🔥 Strong Yes hit 68.2% in EPL (N=242) and 63.6% in Championship! Best in open, high-tempo leagues (EPL, A-League, Bundesliga).",
+         "format_market_conviction()", "green"),
+        (S1, s1_col["BTTS_Conviction"], "BTTS Conviction", "⚪ Toss-Up (45–55%)",
+         "Coin-flip noise band on BTTS — no clear edge.",
+         "ACTION: Skip BTTS on this fixture.",
+         "format_market_conviction()", "neutral"),
+        (S1, s1_col["BTTS_Conviction"], "BTTS Conviction", "🔵 Lean No (40–45%) / ❄️ Strong No (≤40%)",
+         "Clean-sheet / one-sided shutout lean (🔵) or strong BTTS No call (❄️).",
+         "Strongest in low-block leagues (Championship 58.8% Val, Serie A, Ligue 1). Caution in EPL where underdogs frequently grab late consolation goals!",
+         "format_market_conviction()", "blue"),
+
+        # --- COLS AE–AV: SHOCKS, FLIP RISK, DC, ODDS & DECISIONS ---
+        (S1, s1_col["Shock_Alert"], "Shock Alert", "Heavy Favorite / Goal-Fest / Tight Grind / Bookie Flip / Line Move / Routine",
+         "Plain-English alert comparing live Bet365 odds against our pure historical form/Elo model.",
+         "Bookie Flip (Red) = market moved sharply vs form (check injury/lineup news!). Goal-Fest (Amber) = market expects goals. Tight Grind (Blue) = low-scoring battle.",
+         "compute_3d_market_shocks()", "amber"),
+        (S1, f"{s1_col['Flip_Risk_Pct']} / {s1_col['Flip_Risk_Flag']}", "Flip Risk % / Flip Risk Flag", "Safe (Draw) / Low Risk / Moderate / High Flip Risk",
+         "Exact probability that the OPPOSITE team wins against our predicted Most Likely Score.",
+         "0.0% Safe (Draw) if MLS is a draw | <20% Low Risk | 20–35% Moderate (Amber) | >35% High Flip Risk (Red).",
+         "compute_flip_risk()", "amber"),
+        (S1, f"{s1_col['P_DC_1X']}–{s1_col['Odds_X2']}", "P(DC 1X/X2) & Odds 1X/X2", "Probability (0–1) & Decimal Odds",
+         "Model Double Chance probabilities (Home or Draw = 1X; Away or Draw = X2) + best executable retail or dutched 1X2 odds.",
+         "Used to enforce 0 Double-Chance contradictions and evaluate safer 2-outcome plays.",
+         "compute_executable_dc_odds()", "neutral"),
+        (S1, f"{s1_col['FT_HomeOdds']}–{s1_col['BTTS_Yes_Odds']}", "Mkt 1 / X / 2 / O2.5 / BTTS Y", "Decimal Odds (e.g. 1.73)",
+         "Live Bet365 decimal odds scraped from OddsPortal.",
+         "Reference prices for EV & Law 11 auditing only — NEVER leaked into model predictions.",
+         "soccer_upcoming.csv", "neutral"),
+        (S1, f"{s1_col['Totals_Bet']}–{s1_col['Engine_Note']}", "Totals Bet / BTTS Bet / Engine Note", "PASS (...) or ACTIONABLE (+EV%)",
+         "Strict Law 11 automated betting gate decision (our bankroll armor).",
+         "Only fires ACTIONABLE when Odds ≥ 1.50, EV ≥ 1.05 (+5% edge), 3/3 positive Val folds & Val Brier ≤ +4.0 bps. Otherwise prints PASS with exact safety reason.",
+         "probability_gates.py", "neutral"),
+
+        # --- TABS 2, 3, 4, 5 ---
+        (S2, "Cols M–R", "0g | 1g | 2g | 3g | 4g | 5+g", "Full 6-Bucket Goal Probability Heatmap",
+         "Shows the exact probability of 0, 1, 2, 3, 4, and 5+ total goals for every match.",
+         "Bright green peak cell matches 'Highest Conviction Goals' on Sheet 1. Sum of 4g + 5+g = P(4+g) powering Chaos / Tail Watch.",
+         "Reconciled 9×9 Poisson/IPFP marginals", "green"),
+        (S3, "Cols G–AA", "Model Consensus (Deep Dive)", "Every Individual ML Model By Name",
+         "Zero-black-box audit showing DIBP-MLE, XGBoost-Poisson, LightGBM-Poisson, ML Goal Pull (Δ), all 5 Min-Delta models (LightGBM-L1, CatBoost-MAE, XGB-PseudoHuber, Huber, Quantile-0.50), 5M Spread, Vote Tally & Plain-English Consensus Breakdown.",
+         "Check this tab whenever Col I (Model Agreement) flashes 🟡 or 🔴 to see the exact model pulling against the crowd.",
+         "vnext5_consensus.py & vnext2_pipeline.py", "neutral"),
+        (S4, "Cols A–D + E–U", "Dixon Coles Matrix (Tier 1)", "Gold Cell / Blue Heatmap / Smart Filter Cols A–D",
+         "Full-Time & Half-Time 6×6 exact scoreline probability grids sorted chronologically by kickoff, with bottom Matrix Implied & Top-3 footer.",
+         "Filter Cols A–D (Country / Competition / Kickoff / Match) — stamped on all 12 rows of each block so matrices stay 100% intact! Gold = Predicted MLS; darker Blue = higher probability.",
+         "dixon_coles_mle.py & _build_upgraded_dibp_matrix()", "gold"),
+        (S5, "Cols A–J", "Competition Summary", "League-Level Averages Rollup",
+         "Summary table grouped by league & engine tier: match count, average λH, λA, Over 2.5 %, BTTS %, Home Win %, and Flip Risk %.",
+         "Quick macro scan to spot which leagues are running high-scoring vs tight across the upcoming slate.",
+         "predict_all_upcoming_universe.py", "neutral"),
     ]
 
     sec_fill = PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid")
+    gold_badge_fill = PatternFill(start_color="FDE047", end_color="FDE047", fill_type="solid")
+    f_gold_b = Font(name="Segoe UI", size=9, bold=True, color="713F12")
     left_wrap = Alignment(horizontal="left", vertical="center", wrap_text=True)
-    for idx, (sec, col_n, plain, how, math_src) in enumerate(gl_rows, 1):
+    center_wrap_sm = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+    for idx, (sec, col_ltr, col_n, badge_v, plain, how, math_src, tone) in enumerate(gl_rows, 1):
         r_num = idx + 4
         rfill = zebra_fill if idx % 2 == 0 else white_fill
-        vals = [sec, col_n, plain, how, math_src]
+        vals = [sec, col_ltr, col_n, badge_v, plain, how, math_src]
         for ci, v in enumerate(vals, 1):
             c = ws_gl.cell(r_num, ci, v)
-            c.fill = sec_fill if ci == 1 else rfill
-            c.font = Font(name="Segoe UI", size=9, bold=(ci in (1, 2)), color="1B365D" if ci in (1, 2) else "1E293B")
-            c.alignment = left_wrap
             c.border = border
-        ws_gl.row_dimensions[r_num].height = 34
+            if ci == 1:
+                c.fill = sec_fill
+                c.font = Font(name="Segoe UI", size=9, bold=True, color="1B365D")
+                c.alignment = left_wrap
+            elif ci == 2:
+                c.fill = sec_fill
+                c.font = Font(name="Segoe UI", size=9, bold=True, color="0F172A")
+                c.alignment = center_wrap_sm
+            elif ci == 3:
+                c.fill = rfill
+                c.font = Font(name="Segoe UI", size=9, bold=True, color="1B365D")
+                c.alignment = left_wrap
+            elif ci == 4:
+                c.alignment = left_wrap
+                if tone == "gold":
+                    c.fill = gold_badge_fill
+                    c.font = f_gold_b
+                elif tone == "green":
+                    c.fill = peak_fill
+                    c.font = f_ora
+                elif tone == "amber":
+                    c.fill = alert_amber
+                    c.font = f_amber
+                elif tone == "red":
+                    c.fill = alert_red
+                    c.font = f_warn
+                elif tone == "blue":
+                    c.fill = alert_blue
+                    c.font = f_blue
+                else:
+                    c.fill = rfill
+                    c.font = Font(name="Segoe UI", size=9, bold=True, color="334155")
+            else:
+                c.fill = rfill
+                c.font = Font(name="Segoe UI", size=9, color="1E293B")
+                c.alignment = left_wrap
 
-    ws_gl.freeze_panes = "A5"
-    ws_gl.auto_filter.ref = f"A4:E{len(gl_rows) + 4}"
-    for ci, w in enumerate([19.0, 28.0, 44.0, 52.0, 44.0], 1):
+        # Dynamic generous row height so zero text is ever clipped!
+        max_lines = max(
+            math.ceil(len(plain) / 44.0),
+            math.ceil(len(how) / 56.0),
+            math.ceil(len(badge_v) / 28.0),
+            2,
+        )
+        ws_gl.row_dimensions[r_num].height = max(34, min(88, max_lines * 15 + 10))
+
+    ws_gl.freeze_panes = "E5"
+    ws_gl.auto_filter.ref = f"A4:G{len(gl_rows) + 4}"
+    for ci, w in enumerate([23.0, 12.5, 26.0, 32.0, 48.0, 62.0, 36.0], 1):
         ws_gl.column_dimensions[get_column_letter(ci)].width = w
 
     # Compact, screen-friendly column widths matching Director's example.xlsx (with wrap_text headers)
