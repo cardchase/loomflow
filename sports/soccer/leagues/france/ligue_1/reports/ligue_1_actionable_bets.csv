@@ -1,18 +1,1 @@
-League,Date,Match,Market,Side,Pick,Tier,Odds,Model_Prob,EV_Ratio,Stake_Units,Result,PnL
-France Ligue 1,2025-11-09,Marseille vs Brest,Totals,Over 2.5,Over 2.5 @ 1.63 [Unified | Mod 67% vs Mkt 60% | +9% EV],Unified Single-Brain,1.63,0.6716,1.0947,1.0,WON,0.63
-France Ligue 1,2025-11-24,Lille vs Paris FC,Totals,Over 2.5,Over 2.5 @ 1.80 [Unified | Mod 60% vs Mkt 54% | +7% EV],Unified Single-Brain,1.8,0.5962,1.0731,1.0,WON,0.8
-France Ligue 1,2025-12-01,Strasbourg vs Brest,Totals,Over 2.5,Over 2.5 @ 1.71 [Unified | Mod 63% vs Mkt 57% | +9% EV],Unified Single-Brain,1.71,0.6345,1.085,1.0,WON,0.71
-France Ligue 1,2025-12-01,Lorient vs Nice,Totals,Over 2.5,Over 2.5 @ 1.89 [Unified | Mod 59% vs Mkt 51% | +12% EV],Unified Single-Brain,1.89,0.5946,1.1239,1.0,WON,0.89
-France Ligue 1,2025-12-08,Nice vs Angers,Totals,Over 2.5,Over 2.5 @ 1.97 [Unified | Mod 54% vs Mkt 49% | +7% EV],Unified Single-Brain,1.97,0.543,1.0697,1.0,LOST,-1.0
-France Ligue 1,2025-12-15,Lyon vs Le Havre,Totals,Over 2.5,Over 2.5 @ 1.89 [Unified | Mod 57% vs Mkt 51% | +7% EV],Unified Single-Brain,1.89,0.5676,1.0727,1.0,LOST,-1.0
-France Ligue 1,2025-12-15,Marseille vs Monaco,Totals,Over 2.5,Over 2.5 @ 1.73 [Unified | Mod 61% vs Mkt 56% | +5% EV],Unified Single-Brain,1.73,0.6088,1.0532,1.0,LOST,-1.0
-France Ligue 1,2026-01-17,Monaco vs Lorient,Totals,Over 2.5,Over 2.5 @ 1.62 [Unified | Mod 65% vs Mkt 59% | +6% EV],Unified Single-Brain,1.62,0.6515,1.0554,1.0,WON,0.62
-France Ligue 1,2026-01-18,Angers vs Marseille,Totals,Over 2.5,Over 2.5 @ 1.80 [Unified | Mod 61% vs Mkt 54% | +10% EV],Unified Single-Brain,1.8,0.6111,1.0999,1.0,WON,0.8
-France Ligue 1,2026-01-19,Strasbourg vs Metz,Totals,Over 2.5,Over 2.5 @ 1.67 [Unified | Mod 64% vs Mkt 57% | +8% EV],Unified Single-Brain,1.67,0.6438,1.0752,1.0,WON,0.67
-France Ligue 1,2026-02-01,Paris FC vs Marseille,Totals,Over 2.5,Over 2.5 @ 1.73 [Unified | Mod 61% vs Mkt 55% | +6% EV],Unified Single-Brain,1.73,0.6139,1.062,1.0,WON,0.73
-France Ligue 1,2026-02-02,Strasbourg vs PSG,Totals,Over 2.5,Over 2.5 @ 1.57 [Unified | Mod 67% vs Mkt 61% | +5% EV],Unified Single-Brain,1.57,0.6706,1.0529,1.0,WON,0.57
-France Ligue 1,2026-02-07,Metz vs Lille,Totals,Over 2.5,Over 2.5 @ 1.91 [Unified | Mod 58% vs Mkt 51% | +12% EV],Unified Single-Brain,1.91,0.5849,1.1172,1.0,LOST,-1.0
-France Ligue 1,2026-03-02,Lille vs Nantes,Totals,Over 2.5,Over 2.5 @ 1.93 [Unified | Mod 55% vs Mkt 50% | +6% EV],Unified Single-Brain,1.93,0.5505,1.0625,1.0,LOST,-1.0
-France Ligue 1,2026-03-15,Monaco vs Brest,Totals,Over 2.5,Over 2.5 @ 1.69 [Unified | Mod 63% vs Mkt 58% | +7% EV],Unified Single-Brain,1.69,0.633,1.0698,1.0,LOST,-1.0
-France Ligue 1,2026-10-11,Brest vs Angers,Totals,Over 2.5,Over 2.5 @ 1.83 [Unified | Mod 58% vs Mkt 53% | +5% EV],Unified Single-Brain,1.83,0.5754,1.0529,1.0,WON,0.83
-France Ligue 1,2026-10-12,Troyes vs Marseille,Totals,Over 2.5,Over 2.5 @ 1.80 [Unified | Mod 60% vs Mkt 53% | +8% EV],Unified Single-Brain,1.8,0.6006,1.0811,1.0,LOST,-1.0
+

@@ -198,6 +198,10 @@ class OddsPortalBasketballScraper:
 
                 all_valid_rows = []
                 scraped_urls = set()
+                ignored_preseason_path = (
+                    os.path.splitext(self.auto_save_csv)[0] + "_ignored_preseason_urls.txt"
+                    if self.auto_save_csv else None
+                )
 
                 if self.auto_save_csv and os.path.exists(self.auto_save_csv):
                     try:
@@ -208,6 +212,16 @@ class OddsPortalBasketballScraper:
                             self.log(f"Resuming from {self.auto_save_csv}. Preserved {len(scraped_urls)} existing matches.")
                     except Exception as e:
                         self.log(f"Warning reading CSV resume file: {e}")
+
+                if ignored_preseason_path and os.path.exists(ignored_preseason_path):
+                    try:
+                        with open(ignored_preseason_path, "r", encoding="utf-8") as f_ig:
+                            ig_urls = {line.strip() for line in f_ig if line.strip()}
+                        if ig_urls:
+                            scraped_urls.update(ig_urls)
+                            self.log(f"Loaded {len(ig_urls)} cached NBA Preseason skip URLs (0 page opens wasted).")
+                    except Exception as e:
+                        self.log(f"Warning reading preseason skip cache: {e}")
 
                 semaphore = asyncio.Semaphore(self.max_workers)
 
@@ -253,6 +267,14 @@ class OddsPortalBasketballScraper:
                     tasks = [asyncio.create_task(process_match(link, i)) for i, link in enumerate(unscraped_links)]
                     for completed_task in asyncio.as_completed(tasks):
                         r = await completed_task
+                        if r and r.get("_preseason") and r.get("URL") and ignored_preseason_path:
+                            scraped_urls.add(r["URL"])
+                            try:
+                                with open(ignored_preseason_path, "a", encoding="utf-8") as f_ig:
+                                    f_ig.write(str(r["URL"]).strip() + "\n")
+                            except Exception:
+                                pass
+                            continue
                         if r and not r.get("_skip") and r.get("HomeTeam") and r.get("AwayTeam"):
                             clean_r = {k: v for k, v in r.items() if k in HEADERS}
                             all_valid_rows.append(clean_r)
@@ -694,7 +716,7 @@ class OddsPortalBasketballScraper:
                 yr_i = int(d_parts[2])
                 if (mon_s == "sep") or (mon_s == "oct" and day_i < 20 and yr_i != 2020) or (yr_i == 2020 and mon_s == "dec" and day_i < 21):
                     self.log(f"Skipping NBA Preseason exhibition match ({date_str_chk}): {url}")
-                    return {"_skip": True, "URL": url}
+                    return {"_skip": True, "_preseason": True, "URL": url}
 
         if not extracted_row.get("HomeTeam") or not extracted_row.get("AwayTeam"):
             return {"_skip": True, "URL": url}

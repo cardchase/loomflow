@@ -16,7 +16,7 @@ from sports.soccer.engine.vnext2_pipeline import LeagueCustomConfig
 LEAGUE_CUSTOM_CONFIG = LeagueCustomConfig(
     regime_mode="low_block_attrition",
     regime_description="English Championship 46-Game High-Volatility Parity & Congestion Marathon",
-    dc_xi=0.0022,
+    dc_xi=0.0038,
     top_k_features=48,
     tot_model_specs=[
         ("LGBPois-Slow", "lgbp", 3.0),
@@ -41,7 +41,7 @@ LEAGUE_CUSTOM_CONFIG = LeagueCustomConfig(
     forward_coherent_dc=True,
     full_spectrum_tail_w_flip=0.0,
     coherent_bayes_decoder=True,
-    coherent_bayes_alpha_flip=0.90,
+    coherent_bayes_alpha_flip=0.55,
     coherent_bayes_use_l2=True,
     coherent_bayes_w_l2=0.70,
     enable_vnext5=True,

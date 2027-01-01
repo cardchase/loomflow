@@ -1,6 +1,1 @@
-League,Date,Match,Market,Side,Pick,Tier,Odds,Model_Prob,EV_Ratio,Stake_Units,Result,PnL
-Italy Serie A,2026-02-08,Fiorentina vs Torino,Totals,Over 2.5,Over 2.5 @ 1.89 [Unified | Mod 56% vs Mkt 51% | +5% EV],Unified Single-Brain,1.89,0.5569,1.0526,1.0,WON,0.89
-Italy Serie A,2026-02-15,Como vs Fiorentina,BTTS,BTTS No,BTTS No @ 2.25 [Unified | Mod 48% vs Mkt 42% | +7% EV],Unified Single-Brain,2.25,0.4753,1.0695,1.0,LOST,-1.0
-Italy Serie A,2026-02-17,Cagliari vs Lecce,BTTS,BTTS Yes,BTTS Yes @ 2.25 [Unified | Mod 47% vs Mkt 40% | +6% EV],Unified Single-Brain,2.25,0.4725,1.0631,1.0,LOST,-1.0
-Italy Serie A,2026-02-24,Bologna vs Udinese,Totals,Over 2.5,Over 2.5 @ 2.20 [Unified | Mod 50% vs Mkt 43% | +11% EV],Unified Single-Brain,2.2,0.5025,1.1055,1.0,LOST,-1.0
-Italy Serie A,2026-03-15,Verona vs Genoa,BTTS,BTTS Yes,BTTS Yes @ 2.16 [Unified | Mod 49% vs Mkt 44% | +6% EV],Unified Single-Brain,2.16,0.4924,1.0636,1.0,LOST,-1.0
+

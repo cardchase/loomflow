@@ -955,8 +955,8 @@ def _project_coherent_bayes_scoreline(
                 if (
                     h == 0 and a == 0
                     and (not want_ov) and (not want_bt)
-                    and abs(pm_h - pm_a) < 0.18
-                    and float(mat[0, 0]) >= 0.085
+                    and abs(pm_h - pm_a) < 0.10
+                    and float(mat[0, 0]) >= 0.095
                 ):
                     prox = w_l2 * 0.42 * (tgt_h ** 2 + tgt_a ** 2)
                 else:
