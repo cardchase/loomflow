@@ -74,6 +74,7 @@ from soccer_upcoming import (
     SoccerUpcomingScraper,
 )
 from sync_latest_soccer_historical import LatestSoccerSyncer, is_other_writer_running
+from sports.soccer.engine.competition_registry import resolve_competition
 
 UPCOMING_CACHE_META = DATA_DIR / "soccer_upcoming_cache_meta.json"
 IGNORED_URLS_CACHE = DATA_DIR / "soccer_rolling_ignored_urls.json"
@@ -188,6 +189,7 @@ async def run_rolling_sync(
     force_refresh: bool = False,
     dry_run: bool = False,
     skip_predict: bool = False,
+    skip_retrain: bool = False,
     with_nba: bool = False,
     headless: bool = True,
 ) -> None:
@@ -418,11 +420,44 @@ async def run_rolling_sync(
 
         await browser.close()
 
-    # Merge Historical into Master SSOT & Settle Live Audit Scorecard
+    # Merge Historical into Master SSOT, Settle Live Audit Scorecard & Auto-Retrain Affected Bundles
+    affected_league_keys: Set[str] = set()
     if syncer.synced_rows_map:
+        for row in syncer.synced_rows_map.values():
+            sp = resolve_competition(str(row.get("Country", "")), str(row.get("Competition", "")))
+            if sp is not None:
+                affected_league_keys.add(sp.league_key)
         syncer.merge_into_master()
         log("📊 Running live audit ledger settlement (settle_predictions_ledger.py)...")
         subprocess.run([sys.executable, str(SCRIPT_DIR / "settle_predictions_ledger.py")], cwd=str(ROOT_DIR), check=False)
+
+        if not skip_retrain and affected_league_keys:
+            # Find which affected Green-Tier leagues already have an active serialized bundle
+            leagues_dir = SOCCER_DIR / "leagues"
+            active_bundles: Set[str] = set()
+            for bp in leagues_dir.rglob("models/champion_bundle.joblib"):
+                if "archive" in bp.parts:
+                    continue
+                # Map folder / bundle league_key via competition_registry or parent folder match
+                folder_k = bp.parents[1].name
+                active_bundles.add(folder_k)
+                # Also match country_league keys (e.g. australia_a_league)
+                active_bundles.add(f"{bp.parents[2].name}_{folder_k}")
+            to_retrain = sorted(
+                lk for lk in affected_league_keys
+                if lk in active_bundles or any(lk.endswith(f"_{ab}") or ab == lk for ab in active_bundles)
+            )
+            if to_retrain:
+                log(f"🧠 [Auto-Retrain] Refreshing {len(to_retrain)} affected Green-Tier bundle(s) with new results: {', '.join(to_retrain)}")
+                for lk in to_retrain:
+                    log(f"   🔄 Rebuilding `{lk}` champion_bundle.joblib...")
+                    subprocess.run(
+                        [sys.executable, "-m", "sports.soccer.engine.vnext2_pipeline", "--league", lk],
+                        cwd=str(ROOT_DIR),
+                        check=False,
+                    )
+            else:
+                log("🧠 [Auto-Retrain] No onboarded Green-Tier leagues had new results — all bundles already fresh.")
 
     # Save Combined Upcoming CSV (Reused Fresh + Newly Deep-Scraped) & Run Predictions
     final_upcoming = reused_upcoming + deep_queue
@@ -458,6 +493,7 @@ def main() -> None:
     parser.add_argument("--force-refresh", action="store_true", help="Ignore upcoming cache TTL and re-scrape all upcoming deep odds")
     parser.add_argument("--dry-run", action="store_true", help="Harvest date feeds & print exact queue savings without opening match pages")
     parser.add_argument("--skip-predict", action="store_true", help="Skip running prediction scripts after updating CSVs")
+    parser.add_argument("--skip-retrain", action="store_true", help="Skip auto-retraining affected Green-Tier bundles after new historical results")
     parser.add_argument("--with-nba", action="store_true", help="Sequentially run NBA history updater after soccer finishes")
     parser.add_argument("--headed", action="store_true", help="Run visible browser")
     args = parser.parse_args()
@@ -471,6 +507,7 @@ def main() -> None:
             force_refresh=args.force_refresh,
             dry_run=args.dry_run,
             skip_predict=args.skip_predict,
+            skip_retrain=args.skip_retrain,
             with_nba=args.with_nba,
             headless=not args.headed,
         )
