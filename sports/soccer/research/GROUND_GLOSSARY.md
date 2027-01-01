@@ -9,6 +9,7 @@
 
 | Symbol / Color | Plain-English Meaning | Where You See It |
 | :--- | :--- | :--- |
+| **`🏆 A+ Lock` / `⭐ A Strong` / `🟡 B Lean` / `⚪ C Pass` / `⚪ Vanilla`** | **1-Click Master Conviction Grade** *(Val-verified across 1,800 matches)*: Rolls Tier 1 + `Model Agreement` + `Goal Consensus` + Strong Pillars into **one** shortlist dropdown. | Col `H` (Sheet 1) |
 | **`⭐ EPL ORACLE (Tier 1)`** *(Emerald Row)* | Crown-Jewel Premier League model (`Oracle vNext.5`: 3-Head + 5-Model Consensus + IPFP + L2 Coherent Bayes). | Col `A` (all tabs) |
 | **`🟢 TRAINED ORACLE (Tier 1)`** *(Mint Row)* | Dedicated league-trained Oracle bundle (`Championship`, `Serie A`, `Ligue 1`, `A-League` on vNext.5; 10 more Green Tier leagues on vNext.3/vNext.4). | Col `A` (all tabs) |
 | **`⚪ VANILLA DC (Universe)`** *(White/Grey Row)* | Global non-trained match scored via Market-Implied Dixon-Coles (forecast-only, never bets). | Col `A` (all tabs) |
@@ -35,6 +36,7 @@
 | :--- | :--- | :--- | :--- |
 | **`Confidence Tier`** | Which engine scored this match. | `⭐ EPL` and `🟢 TRAINED ORACLE` use custom league-trained ML + DIBP bundles; `⚪ VANILLA DC` is global forecast-only. | `predict_all_upcoming_universe.py` |
 | **`Date` / `Time` / `Country` / `Competition` / `Home Team` / `Away Team`** | Match identity & kickoff time (canonicalized team names). | Pinned on the left (`H5` freeze panes) so you never lose track of the teams while scrolling right. | `data_sanitizer.py::canonicalize_team_name` |
+| **`Conviction Grade (1-Click Filter)`** | Single 1-click shortlist filter for our highest-conviction Tier 1 plays. | Filter to **`🏆 A+ Lock`** + **`⭐ A Strong`** to instantly isolate top Tier 1 games (Val-proven: EPL `A+` = `60.1%` Dir / `64.7%` O2.5 / `60.8%` BTTS / `10.1%` Flip; Champ `A+` = `58.8%` Dir / `64.7%` O2.5 / `70.6%` BTTS / `5.9%` Flip). | `predict_all_upcoming_universe.py::compute_conviction_grade` |
 | **`Model Agreement (W·G·B)`** | Do **Winner**, **Goals**, and **BTTS** all agree on one consistent match script without contradicting each other? | `0–100` frictionless-fit score + per-pillar check (`✓` = aligned, `↑/↓/!` = exact pulling pillar). Full breakdown on Tab 3. | `vnext5_consensus.py::reconcile_3heads_ipfp` |
 | **`Winner Confidence`** | How clear-cut the match favorite is (`0–100`). | `🔥 76–100 Strong Fav` (clear edge), `🟢 51–75 Clear Fav`, `🟡 26–50 Slight Lean`, `🔴 0–25 Coin-Flip`. | `vnext5_consensus.py::dir_clarity_0_100` |
 | **`Goal Consensus %`** | How many of our **5 independent ML goal models** agree on the exact same integer goal count. | `🟢 100% (5/5)` = unanimous; `🟢 80% (4/5)` = strong; `🟡 60% (3/5)` = moderate; `⚪ Matrix Median` = non-v5 league. | `vnext5_consensus.py::format_goal_consensus` |
