@@ -36,6 +36,7 @@ MASTER_LEDGER_PATH = ROOT / "sports/soccer/data/oracle_predictions_master_ledger
 LEDGER_COLUMNS = [
     "Snapshot Date",
     "Engine Tier",
+    "Model Version",
     "Country",
     "Competition",
     "Date",
@@ -59,6 +60,11 @@ LEDGER_COLUMNS = [
     "P(DC X2)",
     "Odds 1X",
     "Odds X2",
+    "Mkt 1",
+    "Mkt X",
+    "Mkt 2",
+    "Mkt O2.5",
+    "Mkt BTTS Y",
     "Totals Bet (O/U 2.5)",
     "BTTS Bet (Yes/No)",
     "Totals Result",
@@ -99,6 +105,13 @@ def _atomic_write_csv(df: pd.DataFrame, path: Path) -> None:
     os.replace(tmp, path)
 
 
+def _clean_odds(val: object) -> object:
+    if val is None or (isinstance(val, float) and pd.isna(val)):
+        return ""
+    s = str(val).strip()
+    return "" if s.lower() in ("", "nan", "none") else val
+
+
 def append_predictions_to_master_ledger(
     out_df: pd.DataFrame,
     ledger_path: Path = MASTER_LEDGER_PATH,
@@ -114,10 +127,14 @@ def append_predictions_to_master_ledger(
     for _, r in out_df.iterrows():
         url = _normalize_url(r.get("URL", r.get("Match_URL", "")))
         tier = _clean_engine_tier(r.get("Confidence_Tier", r.get("Engine_Tier", "VANILLA DC (Universe)")))
+        mod_ver = str(r.get("Model_Version", r.get("Model Version", "")) or "").strip()
+        if not mod_ver:
+            mod_ver = "Vanilla DC (Market-Implied)" if "VANILLA" in tier.upper() else "Oracle vNext.5"
         row_dict = {c: "" for c in LEDGER_COLUMNS}
         row_dict.update({
             "Snapshot Date": snap_dt,
             "Engine Tier": tier,
+            "Model Version": mod_ver,
             "Country": str(r.get("Country", "")).strip(),
             "Competition": str(r.get("Competition", "")).strip(),
             "Date": str(r.get("Date", "")).strip(),
@@ -139,8 +156,13 @@ def append_predictions_to_master_ledger(
             "BTTS No Prob %": r.get("BTTS_No_Pct", ""),
             "P(DC 1X)": r.get("P_DC_1X", ""),
             "P(DC X2)": r.get("P_DC_X2", ""),
-            "Odds 1X": r.get("Odds_1X", ""),
-            "Odds X2": r.get("Odds_X2", ""),
+            "Odds 1X": _clean_odds(r.get("Odds_1X", "")),
+            "Odds X2": _clean_odds(r.get("Odds_X2", "")),
+            "Mkt 1": _clean_odds(r.get("FT_HomeOdds", "")),
+            "Mkt X": _clean_odds(r.get("FT_DrawOdds", "")),
+            "Mkt 2": _clean_odds(r.get("FT_AwayOdds", "")),
+            "Mkt O2.5": _clean_odds(r.get("OU25_Over", "")),
+            "Mkt BTTS Y": _clean_odds(r.get("BTTS_Yes_Odds", "")),
             "Totals Bet (O/U 2.5)": str(r.get("Totals_Bet", "")).strip(),
             "BTTS Bet (Yes/No)": str(r.get("BTTS_Bet", "")).strip(),
             "Totals Result": "",
@@ -160,7 +182,8 @@ def append_predictions_to_master_ledger(
         if "Snapshot Date" in existing.columns and "Home Team" in existing.columns:
             for c in LEDGER_COLUMNS:
                 if c not in existing.columns:
-                    existing[c] = ""
+                    existing[c] = "Pre-Tag / Legacy" if c == "Model Version" else ""
+            existing.loc[existing["Model Version"].astype(str).str.strip() == "", "Model Version"] = "Pre-Tag / Legacy"
             existing = existing[LEDGER_COLUMNS]
             existing["Engine Tier"] = existing["Engine Tier"].map(_clean_engine_tier)
             existing["Most Likely Score"] = existing["Most Likely Score"].map(_excel_safe_score)

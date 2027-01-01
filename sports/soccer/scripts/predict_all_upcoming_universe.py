@@ -293,6 +293,7 @@ def score_vanilla_dc_row(row: pd.Series) -> Dict[str, Any]:
         "BTTS_Yes_Odds": round(by, 2) if math.isfinite(by) else None,
         "BTTS_No": round(bn, 2) if math.isfinite(bn) else None,
         "URL": str(row.get("URL", "")),
+        "Model_Version": "Vanilla DC (Market-Implied)",
         "Totals_Bet": "FORECAST ONLY (Vanilla)",
         "BTTS_Bet": "FORECAST ONLY (Vanilla)",
         "Engine_Note": "Vanilla Market-Implied Dixon-Coles (Forecast Only)",
@@ -1909,6 +1910,11 @@ def main() -> None:
                 "BTTS_Yes_Odds": round(float(orig["BTTS_Yes"]), 2) if pd.notna(orig.get("BTTS_Yes")) else None,
                 "BTTS_No": round(float(orig["BTTS_No"]), 2) if pd.notna(orig.get("BTTS_No")) else None,
                 "URL": str(orig.get("URL", "")),
+                "Model_Version": (
+                    f"Oracle vNext.5 (w_dibp={float(b.vnext5_engine.w_h2_[2]):.2f} | thru={str(getattr(b, 'trained_through_date', ''))[:10]})"
+                    if getattr(b, "vnext5_engine", None) is not None
+                    else f"Oracle vNext.4 (thru={str(getattr(b, 'trained_through_date', ''))[:10]})"
+                ),
                 "Totals_Bet": t_dec,
                 "BTTS_Bet": b_dec,
                 "Engine_Note": note,
