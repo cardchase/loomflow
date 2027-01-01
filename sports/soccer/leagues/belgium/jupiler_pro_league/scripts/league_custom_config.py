@@ -45,12 +45,10 @@ LEAGUE_CUSTOM_CONFIG = LeagueCustomConfig(
     forward_coherent_dc=True,
     full_spectrum_tail_w_flip=1.0,
     coherent_bayes_decoder=True,
-    coherent_bayes_alpha_flip=0.90,
+    coherent_bayes_alpha_flip=0.80,
     coherent_bayes_use_l2=True,
     coherent_bayes_w_l2=0.70,
-    notes=(
-        "Productionized Option B-2.1 + L2 Mean-Matching Coherent Bayes Decoder (Option B: "
-        "True Football Feel) for Belgium Jupiler Pro League: Forward-Coherent Upgraded "
-        "DIBP-MLE (dc_xi=0.0020) with 100% Over 2.5 + BTTS coherence (af=0.90, w_l2=0.70)."
-    ),
+    enable_vnext5=True,
+    vnext5_swing_mult=0.56,
+    notes="Oracle vNext.5 Belgium Jupiler Pro League: High-Press Open & Split Play-Offs + 3-Head/5-Model Consensus + L2 Coherent Bayes.",
 )

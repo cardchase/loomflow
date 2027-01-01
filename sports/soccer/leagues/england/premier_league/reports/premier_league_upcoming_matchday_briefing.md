@@ -1,7 +1,7 @@
-# ⚽ English Premier League — Upcoming Matchday Briefing (29 Dec 2026 – 30 Dec 2026)
-**Sources**: [`soccer_upcoming.csv`](file:///D:/Project/Desk/sports/soccer/data/soccer_upcoming.csv) + [`premier_league_clean.csv`](file:///D:/Project/Desk/sports/soccer/leagues/england/premier_league/data/premier_league_clean.csv) (`5,101` pure matches through `28 Dec 2026`)  
-**Engine**: ⭐ Oracle vNext.4 — Forward-Coherent DIBP-MLE (`scale_h=0.965`, `scale_a=1.023`, `ρ=-0.086`, `δ_diag=+0.009`) + Marginal-Consistent L2 Bayes Decoding + **Live Elo & 5-Match Momentum Layer**  
-**Capital Status**: `CAPITAL PROTECTED (0 Active Streams — Failed 3/3 Val Folds @ EV>=5%)` (Holdout Brier vs Closing Bet365: `OU2.5 -0.5 bps`, `BTTS -9.0 bps`) | **Fixtures**: `10`
+# ⚽ English Premier League — Upcoming Matchday Briefing (01 Jan 2027 – 03 Jan 2027)
+**Sources**: [`soccer_upcoming.csv`](file:///D:/Project/Desk/sports/soccer/data/soccer_upcoming.csv) + [`premier_league_clean.csv`](file:///D:/Project/Desk/sports/soccer/leagues/england/premier_league/data/premier_league_clean.csv) (`5,110` pure matches through `31 Dec 2026`)  
+**Engine**: ⭐ Oracle vNext.4 — Forward-Coherent DIBP-MLE (`scale_h=0.961`, `scale_a=1.028`, `ρ=-0.080`, `δ_diag=+0.009`) + Marginal-Consistent L2 Bayes Decoding + **Live Elo & 5-Match Momentum Layer**  
+**Capital Status**: `CAPITAL PROTECTED (0 Active Streams — Failed 3/3 Val Folds @ EV>=5%)` (Holdout Brier vs Closing Bet365: `OU2.5 -2.9 bps`, `BTTS -9.6 bps`) | **Fixtures**: `10`
 
 ---
 
@@ -9,132 +9,132 @@
 
 | Kickoff (UTC) | Match | Live Elo (`H vs A`) | 5g Elo Δ (`H / A`) | Last-5 Form (`H / A`) | Attack Threat | Tempo / O2.5 | BTTS Yes | Oracle Score & Read |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| `29 Dec 20:30` | **Tottenham vs Brighton** | `1532 vs 1680` | `-0.3 / -4.4` ⚖️ | `DDLLW / LDDWW` | `◄ 44% – 56% ►` | `2.72g` (`48.9%`) | `55.9%` | **`1-1`** / **Coin-Flip — BTTS Watch (`1-1`)** |
-| `29 Dec 20:30` | **Hull vs Leeds** | `1468 vs 1569` | `+34.6 / +9.5` 🔥 | `DWWLD / LWDWL` | `◄ 33% – 67% ►` | `2.14g` (`38.4%`) | `40.4%` | **`0-1`** / **Tight Grind — Under Lean (`0-1`)** |
-| `29 Dec 21:15` | **Everton vs Manchester City** | `1551 vs 1782` | `-39.4 / +4.2` ⚠️ | `LDLLL / WDDWW` | `◄ 31% – 69% ►` | `2.65g` (`50.3%`) | `48.8%` | **`0-3`** / **Strong Away Edge (`0-3`)** |
-| `30 Dec 20:30` | **Fulham vs Arsenal** | `1526 vs 1819` | `-25.6 / -7.5` ⚠️ | `LDDLL / DDWWD` | `◄ 26% – 74% ►` | `2.47g` (`46.1%`) | `41.8%` | **`0-2`** / **Strong Away Edge (`0-2`)** |
-| `30 Dec 20:30` | **Crystal Palace vs Bournemouth** | `1523 vs 1616` | `+31.9 / -50.1` 🔥 | `DWWDD / LLLDL` | `◄ 40% – 60% ►` | `2.78g` (`52.7%`) | `56.1%` | **`1-2`** / **🚨 Cold Away Fav (`1-2`)** |
-| `30 Dec 20:30` | **Coventry vs Brentford** | `1458 vs 1610` | `-14.8 / -4.7` ⚖️ | `WLLDL / DDWLD` | `◄ 37% – 63% ►` | `3.20g` (`62.2%`) | `61.3%` | **`1-2`** / **Fireworks — O2.5 + BTTS (`1-2`)** |
-| `30 Dec 20:30` | **Manchester Utd vs Sunderland** | `1572 vs 1516` | `-5.8 / +18.7` ⚖️ | `LWLLW / WDLDW` | `◄ 68% – 32% ►` | `2.62g` (`49.8%`) | `49.1%` | **`2-0`** / **Directional Edge (`2-0`)** |
-| `30 Dec 20:30` | **Newcastle vs Nottingham** | `1591 vs 1564` | `+16.2 / -1.5` ⚖️ | `WLWWL / DDDWL` | `◄ 56% – 44% ►` | `2.76g` (`50.7%`) | `56.7%` | **`2-1`** / **Coin-Flip — BTTS Watch (`2-1`)** |
-| `30 Dec 21:15` | **Aston Villa vs Liverpool** | `1664 vs 1677` | `+35.2 / -10.5` 🔥 | `WDWWW / LDWWD` | `◄ 48% – 52% ►` | `3.13g` (`58.2%`) | `63.6%` | **`2-2`** / **Home Momentum Surge (`2-2`)** |
-| `30 Dec 21:15` | **Ipswich vs Chelsea** | `1406 vs 1627` | `-23.1 / +21.4` ⚠️ | `LLLLD / WWDLW` | `◄ 34% – 66% ►` | `3.56g` (`66.6%`) | `65.3%` | **`1-2`** / **Strong Away Edge (`1-2`)** |
+| `01 Jan 2027 21:00` | **Leeds vs Everton** | `1584 vs 1551` | `+28.8 / -39.4` 🔥 | `WDWLW / LDLLL` | `◄ 63% – 37% ►` | `2.47g` (`44.0%`) | `48.9%` | **`1-0`** / **Tight Grind — Under Lean (`1-0`)** |
+| `02 Jan 2027 13:30` | **Brighton vs Manchester Utd** | `1678 vs 1579` | `+7.7 / +10.4` ⚖️ | `DDWWD / WLLWW` | `◄ 60% – 40% ►` | `3.24g` (`62.9%`) | `63.4%` | **`2-1`** / **Fireworks — O2.5 + BTTS (`2-1`)** |
+| `02 Jan 2027 16:00` | **Arsenal vs Ipswich** | `1823 vs 1397` | `+0.8 / -24.1` ⚠️ | `DWWDW / LLLDL` | `◄ 82% – 18% ►` | `3.42g` (`63.7%`) | `46.3%` | **`3-0`** / **Heavy Home Edge (`3-0`)** |
+| `02 Jan 2027 16:00` | **Brentford vs Crystal Palace** | `1618 vs 1513` | `-1.0 / +16.9` ⚖️ | `DWLDW / WWDDL` | `◄ 66% – 34% ►` | `3.08g` (`59.3%`) | `58.2%` | **`2-1`** / **Directional Edge (`2-1`)** |
+| `02 Jan 2027 16:00` | **Liverpool vs Coventry** | `1693 vs 1450` | `+19.8 / -30.7` ⚠️ | `DWWDW / LLDLL` | `◄ 77% – 23% ►` | `3.59g` (`67.2%`) | `55.8%` | **`3-1`** / **Heavy Home Edge (`3-1`)** |
+| `02 Jan 2027 16:00` | **Nottingham vs Fulham** | `1566 vs 1522` | `+3.0 / -21.1` ⚠️ | `DDWLD / DDLLL` | `◄ 60% – 40% ►` | `2.55g` (`46.4%`) | `51.5%` | **`1-1`** / **Directional Edge (`1-1`)** |
+| `02 Jan 2027 16:00` | **Sunderland vs Hull** | `1508 vs 1453` | `-2.7 / +16.8` ⚖️ | `DLDWL / WWLDL` | `◄ 59% – 41% ►` | `2.33g` (`42.0%`) | `47.4%` | **`1-0`** / **Tight Grind — Under Lean (`1-0`)** |
+| `02 Jan 2027 18:30` | **Bournemouth vs Aston Villa** | `1626 vs 1649` | `-21.9 / +12.3` ⚠️ | `LLDLW / DWWWL` | `◄ 52% – 48% ►` | `3.04g` (`58.5%`) | `62.1%` | **`2-2`** / **Coin-Flip — BTTS Watch (`2-2`)** |
+| `03 Jan 2027 15:00` | **Chelsea vs Newcastle** | `1636 vs 1588` | `+24.7 / +5.4` ⚖️ | `WDLWW / LWWLD` | `◄ 61% – 39% ►` | `3.12g` (`59.6%`) | `61.1%` | **`2-1`** / **Directional Edge (`2-1`)** |
+| `03 Jan 2027 17:30` | **Manchester City vs Tottenham** | `1782 vs 1534` | `+4.2 / +3.5` ⚖️ | `WDDWW / DLLWD` | `◄ 63% – 37% ►` | `3.08g` (`59.3%`) | `59.7%` | **`2-1`** / **Directional Edge (`2-1`)** |
 
 ---
 
 ## Match-by-Match Institutional Deep Read
 
-### 1. Tottenham vs Brighton (`29 Dec 2026, 20:30 UTC`) — *Routine Match*
-* **Elo & Momentum**: **Tottenham `1531.7` (`-0.3` over 5g)** vs **Brighton `1680.1` (`-4.4` over 5g)** (`-148.5` Elo diff).
+### 1. Leeds vs Everton (`01 Jan 2027, 21:00 UTC`) — *Routine Match*
+* **Elo & Momentum**: **Leeds `1584.4` (`+28.8` over 5g)** vs **Everton `1551.1` (`-39.4` over 5g)** (`+33.3` Elo diff).
 * **Recent Form (Last 5 & Last 3)**:
-  * **Tottenham**: `DDLLW` (`5/15` pts, **`4 GF / 6 GA`**, `O2.5` in `1/5`, `BTTS` in `3/5`) — *L 0-2 @ Hull (15 Dec) | L 1-2 @ Liverpool (20 Dec) | W 1-0 vs Bournemouth (27 Dec)*.
-  * **Brighton**: `LDDWW` (`8/15` pts, **`6 GF / 2 GA`**, `O2.5` in `2/5`, `BTTS` in `1/5`) — *D 0-0 @ Nottingham (06 Dec) | W 2-1 vs Everton (14 Dec) | W 4-0 vs Ipswich (21 Dec)*.
-* **Model Profile**: Threat `◄ 44% – 56% ►` | `λH 1.19 – λA 1.53` (`2.72g`) | `1X2: 28.3% / 28.0% / 43.7%` (`3.35 / 3.5 / 2.38`) | `O2.5: 48.9%` | `BTTS: 55.9%` | `DC 1X: 56.8% (@1.71)` / `X2: 71.3% (@1.42)` | Top 5: `1-1` (13.3%), `1-2` (9.1%), `0-1` (9.0%), `0-0` (7.8%), `0-2` (7.6%).
-* **Oracle vNext.5 3-Head Read**: Direction `H 29 [████|▒▒▒▒|▓▓▓▓▓▓▓] A 43 (X 28)` (Winner Confidence: **🟡 32 · Slight Lean**) | Pure Goal Outlook: **Likely `3g`** (🟢 80% (4/5) | Target `2.75`, `±0.88`, Range `2-4g`) | Goal Matrix: `0g:7.2%` `1g:19.0%` `2g:24.9%` `3g:21.8%` `4g:14.3%` `5+g:12.6%` | Top-3 Consensus: `1-1 (14.2%) | 0-1 (10.8%) | 1-2 (9.5%)` (Agreement `95/100`).
-* **Full Institutional Read**: Balanced tactical profile (`44%–56%` threat, `2.72g` expected). Coherent projection lands on **`1-1`** (`1X 56.8%`, `X2 71.3%`).
-
----
-
-### 2. Hull vs Leeds (`29 Dec 2026, 20:30 UTC`) — *Bookie Flip (News/Injury)*
-* **Elo & Momentum**: **Hull `1468.3` (`+34.6` over 5g)** vs **Leeds `1568.8` (`+9.5` over 5g)** (`-100.5` Elo diff).
-* **Recent Form (Last 5 & Last 3)**:
-  * **Hull**: `DWWLD` (`8/15` pts, **`7 GF / 4 GA`**, `O2.5` in `1/5`, `BTTS` in `3/5`) — *W 2-0 vs Tottenham (15 Dec) | L 1-2 @ Manchester City (20 Dec) | D 1-1 vs Liverpool (27 Dec)*.
-  * **Leeds**: `LWDWL` (`7/15` pts, **`5 GF / 5 GA`**, `O2.5` in `2/5`, `BTTS` in `1/5`) — *D 0-0 @ Liverpool (13 Dec) | W 3-0 vs Fulham (20 Dec) | L 0-2 @ Aston Villa (26 Dec)*.
-* **Model Profile**: Threat `◄ 33% – 67% ►` | `λH 0.70 – λA 1.44` (`2.14g`) | `1X2: 17.0% / 29.6% / 53.4%` (`4.88 / 3.72 / 1.86`) | `O2.5: 38.4%` | `BTTS: 40.4%` | `DC 1X: 47.8% (@2.11)` / `X2: 82.1% (@1.24)` | Top 5: `0-1` (15.8%), `1-1` (13.2%), `0-0` (13.1%), `0-2` (12.1%), `1-2` (8.5%).
-* **Oracle vNext.5 3-Head Read**: Direction `H 18 [███|▒▒▒▒|▓▓▓▓▓▓▓▓] A 52 (X 30)` (Winner Confidence: **🟡 49 · Slight Lean**) | Pure Goal Outlook: **Likely `2g`** (🟢 100% (5/5) | Target `2.03`, `±0.83`, Range `1-3g`) | Goal Matrix: `0g:10.7%` `1g:23.9%` `2g:26.7%` `3g:19.9%` `4g:11.2%` `5+g:7.7%` | Top-3 Consensus: `0-1 (16.0%) | 1-1 (13.8%) | 0-0 (10.9%)` (Agreement `91/100`).
-* **Full Institutional Read**: Low-tempo grind (`2.14g`, `Under 2.5 61.6%`). Coherent projection lands on **`0-1`** (`1X 47.8%`, `X2 82.1%`).
-
----
-
-### 3. Everton vs Manchester City (`29 Dec 2026, 21:15 UTC`) — *Routine Match*
-* **Elo & Momentum**: **Everton `1551.1` (`-39.4` over 5g)** vs **Manchester City `1782.4` (`+4.2` over 5g)** (`-231.3` Elo diff).
-* **Recent Form (Last 5 & Last 3)**:
+  * **Leeds**: `WDWLW` (`10/15` pts, **`10 GF / 3 GA`**, `O2.5` in `3/5`, `BTTS` in `1/5`) — *W 3-0 vs Fulham (20 Dec) | L 0-2 @ Aston Villa (26 Dec) | W 5-0 @ Hull (30 Dec)*.
   * **Everton**: `LDLLL` (`1/15` pts, **`5 GF / 10 GA`**, `O2.5` in `4/5`, `BTTS` in `4/5`) — *L 1-2 @ Brighton (14 Dec) | L 1-2 @ Nottingham (21 Dec) | L 0-2 vs Sunderland (27 Dec)*.
+* **Model Profile**: Threat `◄ 63% – 37% ►` | `λH 1.56 – λA 0.91` (`2.47g`) | `1X2: 51.2% / 28.0% / 20.8%` (`1.8 / 3.6 / 4.7`) | `O2.5: 44.0%` | `BTTS: 48.9%` | `DC 1X: 78.4% (@1.2)` / `X2: 50.0% (@2.04)` | Top 5: `1-1` (13.3%), `1-0` (12.1%), `2-0` (10.2%), `0-0` (9.6%), `2-1` (9.3%).
+* **Oracle vNext.5 3-Head Read**: Direction `H 50 [████████|▒▒▒▒|▓▓▓] A 22 (X 28)` (Winner Confidence: **🟡 47 · Slight Lean**) | Pure Goal Outlook: **Likely `2g`** (🟢 100% (5/5) | Target `2.20`, `±0.86`, Range `1-3g`) | Goal Matrix: `0g:8.7%` `1g:21.3%` `2g:26.0%` `3g:21.1%` `4g:12.9%` `5+g:10.1%` | Top-3 Consensus: `1-1 (14.0%) | 1-0 (13.6%) | 2-1 (9.3%)` (Agreement `97/100`).
+* **Full Institutional Read**: **Strong momentum swing to Leeds** (`+28.8` vs `-39.4` Elo). Low-tempo grind (`2.47g`, `Under 2.5 56.0%`). Coherent projection lands on **`1-0`** (`1X 78.4%`, `X2 50.0%`).
+
+---
+
+### 2. Brighton vs Manchester Utd (`02 Jan 2027, 13:30 UTC`) — *Routine Match*
+* **Elo & Momentum**: **Brighton `1677.5` (`+7.7` over 5g)** vs **Manchester Utd `1579.0` (`+10.4` over 5g)** (`+98.5` Elo diff).
+* **Recent Form (Last 5 & Last 3)**:
+  * **Brighton**: `DDWWD` (`9/15` pts, **`7 GF / 2 GA`**, `O2.5` in `2/5`, `BTTS` in `2/5`) — *W 2-1 vs Everton (14 Dec) | W 4-0 vs Ipswich (21 Dec) | D 1-1 @ Tottenham (30 Dec)*.
+  * **Manchester Utd**: `WLLWW` (`9/15` pts, **`10 GF / 6 GA`**, `O2.5` in `3/5`, `BTTS` in `3/5`) — *L 2-3 @ Arsenal (21 Dec) | W 2-0 vs Nottingham (28 Dec) | W 2-0 vs Sunderland (31 Dec)*.
+* **Model Profile**: Threat `◄ 60% – 40% ►` | `λH 1.94 – λA 1.30` (`3.24g`) | `1X2: 51.1% / 24.3% / 24.6%` (`1.78 / 4.2 / 4.0`) | `O2.5: 62.9%` | `BTTS: 63.4%` | `DC 1X: 74.9% (@1.25)` / `X2: 49.8% (@2.05)` | Top 5: `1-1` (11.0%), `2-1` (9.5%), `2-0` (7.3%), `1-0` (6.8%), `2-2` (6.4%).
+* **Oracle vNext.5 3-Head Read**: Direction `H 50 [████████|▒▒▒▒|▓▓▓] A 25 (X 25)` (Winner Confidence: **🟢 55 · Clear Fav**) | Pure Goal Outlook: **Likely `3g`** (🟢 100% (5/5) | Target `3.06`, `±0.91`, Range `2-4g`) | Goal Matrix: `0g:3.9%` `1g:12.6%` `2g:20.5%` `3g:22.2%` `4g:18.0%` `5+g:22.8%` | Top-3 Consensus: `1-1 (11.1%) | 2-1 (9.3%) | 1-0 (7.7%)` (Agreement `97/100`).
+* **Full Institutional Read**: High-tempo profile (`3.24g`, `O2.5 62.9%`, `BTTS 63.4%`). Coherent projection lands on **`2-1`** (`1X 74.9%`, `X2 49.8%`).
+
+---
+
+### 3. Arsenal vs Ipswich (`02 Jan 2027, 16:00 UTC`) — *Routine Match*
+* **Elo & Momentum**: **Arsenal `1822.8` (`+0.8` over 5g)** vs **Ipswich `1397.2` (`-24.1` over 5g)** (`+425.6` Elo diff).
+* **Recent Form (Last 5 & Last 3)**:
+  * **Arsenal**: `DWWDW` (`11/15` pts, **`11 GF / 6 GA`**, `O2.5` in `3/5`, `BTTS` in `5/5`) — *W 3-2 vs Manchester Utd (21 Dec) | D 1-1 @ Crystal Palace (28 Dec) | W 2-1 @ Fulham (31 Dec)*.
+  * **Ipswich**: `LLLDL` (`1/15` pts, **`1 GF / 13 GA`**, `O2.5` in `4/5`, `BTTS` in `1/5`) — *L 0-4 @ Brighton (21 Dec) | D 0-0 vs Brentford (27 Dec) | L 0-4 vs Chelsea (31 Dec)*.
+* **Model Profile**: Threat `◄ 82% – 18% ►` | `λH 2.82 – λA 0.60` (`3.42g`) | `1X2: 81.8% / 13.3% / 4.9%` (`1.17 / 8.0 / 15.0`) | `O2.5: 63.7%` | `BTTS: 46.3%` | `DC 1X: 94.1% (@1.03)` / `X2: 20.7% (@5.22)` | Top 5: `2-0` (12.9%), `3-0` (12.2%), `1-0` (8.7%), `4-0` (8.6%), `2-1` (7.8%).
+* **Oracle vNext.5 3-Head Read**: Direction `H 79 [████████████|▒▒|▓] A  6 (X 15)` (Winner Confidence: **🔥 100 · Strong Fav**) | Pure Goal Outlook: **Likely `3g`** (🟢 100% (5/5) | Target `3.03`, `±0.91`, Range `2-4g`) | Goal Matrix: `0g:3.8%` `1g:12.3%` `2g:20.2%` `3g:22.1%` `4g:18.1%` `5+g:23.4%` | Top-3 Consensus: `2-0 (12.2%) | 3-0 (11.2%) | 1-0 (10.4%)` (Agreement `97/100`).
+* **Full Institutional Read**: **Major Elo chasm (`426` pts to Arsenal)**. High-tempo profile (`3.42g`, `O2.5 63.7%`, `BTTS 46.3%`). Coherent projection lands on **`3-0`** (`1X 94.1%`, `X2 20.7%`).
+
+---
+
+### 4. Brentford vs Crystal Palace (`02 Jan 2027, 16:00 UTC`) — *Routine Match*
+* **Elo & Momentum**: **Brentford `1618.3` (`-1.0` over 5g)** vs **Crystal Palace `1513.1` (`+16.9` over 5g)** (`+105.2` Elo diff).
+* **Recent Form (Last 5 & Last 3)**:
+  * **Brentford**: `DWLDW` (`8/15` pts, **`7 GF / 6 GA`**, `O2.5` in `2/5`, `BTTS` in `3/5`) — *L 1-4 vs Newcastle (19 Dec) | D 0-0 @ Ipswich (27 Dec) | W 3-1 @ Coventry (31 Dec)*.
+  * **Crystal Palace**: `WWDDL` (`8/15` pts, **`6 GF / 6 GA`**, `O2.5` in `2/5`, `BTTS` in `3/5`) — *D 2-2 @ Sunderland (21 Dec) | D 1-1 vs Arsenal (28 Dec) | L 0-2 vs Bournemouth (31 Dec)*.
+* **Model Profile**: Threat `◄ 66% – 34% ►` | `λH 2.02 – λA 1.06` (`3.08g`) | `1X2: 58.3% / 23.4% / 18.3%` (`1.6 / 4.2 / 5.5`) | `O2.5: 59.3%` | `BTTS: 58.2%` | `DC 1X: 80.8% (@1.16)` / `X2: 43.2% (@2.38)` | Top 5: `1-1` (10.9%), `2-1` (9.9%), `2-0` (9.3%), `1-0` (8.4%), `3-1` (6.6%).
+* **Oracle vNext.5 3-Head Read**: Direction `H 57 [█████████|▒▒▒▒|▓▓] A 19 (X 24)` (Winner Confidence: **🟢 71 · Clear Fav**) | Pure Goal Outlook: **Likely `3g`** (🟢 100% (5/5) | Target `3.07`, `±0.91`, Range `2-4g`) | Goal Matrix: `0g:4.6%` `1g:14.2%` `2g:21.8%` `3g:22.4%` `4g:17.2%` `5+g:19.7%` | Top-3 Consensus: `1-1 (11.3%) | 2-1 (9.7%) | 1-0 (9.5%)` (Agreement `97/100`).
+* **Full Institutional Read**: Balanced tactical profile (`66%–34%` threat, `3.08g` expected). Coherent projection lands on **`2-1`** (`1X 80.8%`, `X2 43.2%`).
+
+---
+
+### 5. Liverpool vs Coventry (`02 Jan 2027, 16:00 UTC`) — *Routine Match*
+* **Elo & Momentum**: **Liverpool `1692.9` (`+19.8` over 5g)** vs **Coventry `1449.6` (`-30.7` over 5g)** (`+243.3` Elo diff).
+* **Recent Form (Last 5 & Last 3)**:
+  * **Liverpool**: `DWWDW` (`11/15` pts, **`12 GF / 6 GA`**, `O2.5` in `3/5`, `BTTS` in `4/5`) — *W 2-1 vs Tottenham (20 Dec) | D 1-1 @ Hull (27 Dec) | W 5-2 @ Aston Villa (31 Dec)*.
+  * **Coventry**: `LLDLL` (`1/15` pts, **`4 GF / 16 GA`**, `O2.5` in `4/5`, `BTTS` in `4/5`) — *D 1-1 @ Bournemouth (20 Dec) | L 1-3 vs Chelsea (28 Dec) | L 1-3 vs Brentford (31 Dec)*.
+* **Model Profile**: Threat `◄ 77% – 23% ►` | `λH 2.75 – λA 0.84` (`3.59g`) | `1X2: 76.1% / 15.7% / 8.2%` (`1.25 / 6.25 / 12.0`) | `O2.5: 67.2%` | `BTTS: 55.8%` | `DC 1X: 90.7% (@1.05)` / `X2: 26.1% (@4.11)` | Top 5: `2-0` (10.4%), `3-0` (9.5%), `2-1` (8.7%), `3-1` (8.0%), `1-1` (7.2%).
+* **Oracle vNext.5 3-Head Read**: Direction `H 74 [███████████|▒▒▒|▓] A  9 (X 17)` (Winner Confidence: **🔥 100 · Strong Fav**) | Pure Goal Outlook: **Likely `3g`** (🟢 100% (5/5) | Target `3.00`, `±0.91`, Range `2-4g`) | Goal Matrix: `0g:3.1%` `1g:10.9%` `2g:18.8%` `3g:21.7%` `4g:18.8%` `5+g:26.7%` | Top-3 Consensus: `2-0 (9.7%) | 2-1 (9.6%) | 3-0 (8.9%)` (Agreement `97/100`).
+* **Full Institutional Read**: **Major Elo chasm (`243` pts to Liverpool)**. High-tempo profile (`3.59g`, `O2.5 67.2%`, `BTTS 55.8%`). Coherent projection lands on **`3-1`** (`1X 90.7%`, `X2 26.1%`).
+
+---
+
+### 6. Nottingham vs Fulham (`02 Jan 2027, 16:00 UTC`) — *Routine Match*
+* **Elo & Momentum**: **Nottingham `1566.0` (`+3.0` over 5g)** vs **Fulham `1522.1` (`-21.1` over 5g)** (`+43.9` Elo diff).
+* **Recent Form (Last 5 & Last 3)**:
+  * **Nottingham**: `DDWLD` (`6/15` pts, **`6 GF / 7 GA`**, `O2.5` in `3/5`, `BTTS` in `3/5`) — *W 2-1 vs Everton (21 Dec) | L 0-2 @ Manchester Utd (28 Dec) | D 2-2 @ Newcastle (31 Dec)*.
+  * **Fulham**: `DDLLL` (`2/15` pts, **`4 GF / 10 GA`**, `O2.5` in `3/5`, `BTTS` in `3/5`) — *L 0-2 vs Brentford (13 Dec) | L 0-3 @ Leeds (20 Dec) | L 1-2 vs Arsenal (31 Dec)*.
+* **Model Profile**: Threat `◄ 60% – 40% ►` | `λH 1.54 – λA 1.01` (`2.55g`) | `1X2: 48.2% / 28.1% / 23.7%` (`1.9 / 3.5 / 4.1`) | `O2.5: 46.4%` | `BTTS: 51.5%` | `DC 1X: 75.6% (@1.23)` / `X2: 53.0% (@1.91)` | Top 5: `1-1` (13.4%), `1-0` (11.0%), `2-1` (9.3%), `2-0` (9.2%), `0-0` (9.0%).
+* **Oracle vNext.5 3-Head Read**: Direction `H 47 [███████|▒▒▒▒|▓▓▓▓] A 24 (X 29)` (Winner Confidence: **🟡 40 · Slight Lean**) | Pure Goal Outlook: **Likely `2g`** (🟢 80% (4/5) | Target `2.51`, `±0.87`, Range `1-4g`) | Goal Matrix: `0g:7.9%` `1g:20.1%` `2g:25.5%` `3g:21.5%` `4g:13.6%` `5+g:11.3%` | Top-3 Consensus: `1-1 (14.0%) | 1-0 (12.3%) | 2-1 (9.2%)` (Agreement `97/100`).
+* **Full Institutional Read**: Balanced tactical profile (`60%–40%` threat, `2.55g` expected). Coherent projection lands on **`1-1`** (`1X 75.6%`, `X2 53.0%`).
+
+---
+
+### 7. Sunderland vs Hull (`02 Jan 2027, 16:00 UTC`) — *Routine Match*
+* **Elo & Momentum**: **Sunderland `1508.0` (`-2.7` over 5g)** vs **Hull `1452.7` (`+16.8` over 5g)** (`+55.3` Elo diff).
+* **Recent Form (Last 5 & Last 3)**:
+  * **Sunderland**: `DLDWL` (`5/15` pts, **`6 GF / 7 GA`**, `O2.5` in `2/5`, `BTTS` in `2/5`) — *D 2-2 vs Crystal Palace (21 Dec) | W 2-0 @ Everton (27 Dec) | L 0-2 @ Manchester Utd (31 Dec)*.
+  * **Hull**: `WWLDL` (`7/15` pts, **`6 GF / 8 GA`**, `O2.5` in `2/5`, `BTTS` in `2/5`) — *L 1-2 @ Manchester City (20 Dec) | D 1-1 vs Liverpool (27 Dec) | L 0-5 vs Leeds (30 Dec)*.
+* **Model Profile**: Threat `◄ 59% – 41% ►` | `λH 1.38 – λA 0.95` (`2.33g`) | `1X2: 45.4% / 30.0% / 24.6%` (`2.0 / 3.3 / 4.0`) | `O2.5: 42.0%` | `BTTS: 47.4%` | `DC 1X: 75.0% (@1.25)` / `X2: 55.2% (@1.81)` | Top 5: `1-1` (14.1%), `1-0` (12.3%), `0-0` (11.0%), `2-0` (9.2%), `2-1` (8.7%).
+* **Oracle vNext.5 3-Head Read**: Direction `H 45 [███████|▒▒▒▒▒|▓▓▓] A 25 (X 30)` (Winner Confidence: **🟡 32 · Slight Lean**) | Pure Goal Outlook: **Likely `2g`** (🟢 100% (5/5) | Target `2.07`, `±0.85`, Range `1-3g`) | Goal Matrix: `0g:9.4%` `1g:22.2%` `2g:26.3%` `3g:20.7%` `4g:12.3%` `5+g:9.2%` | Top-3 Consensus: `1-1 (14.4%) | 1-0 (13.2%) | 0-0 (9.5%)` (Agreement `95/100`).
+* **Full Institutional Read**: Low-tempo grind (`2.33g`, `Under 2.5 58.0%`). Coherent projection lands on **`1-0`** (`1X 75.0%`, `X2 55.2%`).
+
+---
+
+### 8. Bournemouth vs Aston Villa (`02 Jan 2027, 18:30 UTC`) — *Routine Match*
+* **Elo & Momentum**: **Bournemouth `1625.8` (`-21.9` over 5g)** vs **Aston Villa `1648.8` (`+12.3` over 5g)** (`-23.0` Elo diff).
+* **Recent Form (Last 5 & Last 3)**:
+  * **Bournemouth**: `LLDLW` (`4/15` pts, **`6 GF / 10 GA`**, `O2.5` in `2/5`, `BTTS` in `3/5`) — *D 1-1 vs Coventry (20 Dec) | L 0-1 @ Tottenham (27 Dec) | W 2-0 @ Crystal Palace (31 Dec)*.
+  * **Aston Villa**: `DWWWL` (`10/15` pts, **`15 GF / 8 GA`**, `O2.5` in `3/5`, `BTTS` in `2/5`) — *W 2-0 @ Chelsea (22 Dec) | W 2-0 vs Leeds (26 Dec) | L 2-5 vs Liverpool (31 Dec)*.
+* **Model Profile**: Threat `◄ 52% – 48% ►` | `λH 1.58 – λA 1.46` (`3.04g`) | `1X2: 39.4% / 26.5% / 34.2%` (`2.25 / 3.7 / 2.9`) | `O2.5: 58.5%` | `BTTS: 62.1%` | `DC 1X: 65.9% (@1.4)` / `X2: 60.8% (@1.63)` | Top 5: `1-1` (12.2%), `2-1` (8.6%), `1-2` (8.0%), `1-0` (6.6%), `2-2` (6.5%).
+* **Oracle vNext.5 3-Head Read**: Direction `H 39 [██████|▒▒▒▒|▓▓▓▓▓] A 34 (X 27)` (Winner Confidence: **🔴 11 · Coin-Flip**) | Pure Goal Outlook: **Likely `3g`** (🟢 80% (4/5) | Target `2.81`, `±0.91`, Range `2-4g`) | Goal Matrix: `0g:4.8%` `1g:14.5%` `2g:22.1%` `3g:22.4%` `4g:17.0%` `5+g:19.2%` | Top-3 Consensus: `1-1 (12.4%) | 2-1 (8.6%) | 1-2 (7.9%)` (Agreement `97/100`).
+* **Full Institutional Read**: Balanced tactical profile (`52%–48%` threat, `3.04g` expected). Coherent projection lands on **`2-2`** (`1X 65.9%`, `X2 60.8%`).
+
+---
+
+### 9. Chelsea vs Newcastle (`03 Jan 2027, 15:00 UTC`) — *Routine Match*
+* **Elo & Momentum**: **Chelsea `1635.9` (`+24.7` over 5g)** vs **Newcastle `1588.3` (`+5.4` over 5g)** (`+47.6` Elo diff).
+* **Recent Form (Last 5 & Last 3)**:
+  * **Chelsea**: `WDLWW` (`10/15` pts, **`13 GF / 6 GA`**, `O2.5` in `4/5`, `BTTS` in `2/5`) — *L 0-2 vs Aston Villa (22 Dec) | W 3-1 @ Coventry (28 Dec) | W 4-0 @ Ipswich (31 Dec)*.
+  * **Newcastle**: `LWWLD` (`7/15` pts, **`10 GF / 6 GA`**, `O2.5` in `4/5`, `BTTS` in `3/5`) — *W 4-1 @ Brentford (19 Dec) | L 1-2 vs Manchester City (27 Dec) | D 2-2 vs Nottingham (31 Dec)*.
+* **Model Profile**: Threat `◄ 61% – 39% ►` | `λH 1.90 – λA 1.22` (`3.12g`) | `1X2: 52.0% / 24.6% / 23.4%` (`1.76 / 4.15 / 4.2`) | `O2.5: 59.6%` | `BTTS: 61.1%` | `DC 1X: 76.0% (@1.24)` / `X2: 49.1% (@2.09)` | Top 5: `1-1` (11.4%), `2-1` (9.6%), `2-0` (7.9%), `1-0` (7.5%), `1-2` (6.2%).
+* **Oracle vNext.5 3-Head Read**: Direction `H 51 [████████|▒▒▒▒|▓▓▓] A 24 (X 25)` (Winner Confidence: **🟢 56 · Clear Fav**) | Pure Goal Outlook: **Likely `3g`** (🟢 100% (5/5) | Target `3.03`, `±0.91`, Range `2-4g`) | Goal Matrix: `0g:4.6%` `1g:14.1%` `2g:21.7%` `3g:22.4%` `4g:17.3%` `5+g:20.0%` | Top-3 Consensus: `1-1 (11.8%) | 2-1 (9.7%) | 1-0 (8.7%)` (Agreement `97/100`).
+* **Full Institutional Read**: Balanced tactical profile (`61%–39%` threat, `3.12g` expected). Coherent projection lands on **`2-1`** (`1X 76.0%`, `X2 49.1%`).
+
+---
+
+### 10. Manchester City vs Tottenham (`03 Jan 2027, 17:30 UTC`) — *Routine Match*
+* **Elo & Momentum**: **Manchester City `1782.5` (`+4.2` over 5g)** vs **Tottenham `1534.3` (`+3.5` over 5g)** (`+248.2` Elo diff).
+* **Recent Form (Last 5 & Last 3)**:
   * **Manchester City**: `WDDWW` (`11/15` pts, **`10 GF / 6 GA`**, `O2.5` in `3/5`, `BTTS` in `4/5`) — *D 3-3 vs Chelsea (13 Dec) | W 2-1 vs Hull (20 Dec) | W 2-1 @ Newcastle (27 Dec)*.
-* **Model Profile**: Threat `◄ 31% – 69% ►` | `λH 0.82 – λA 1.83` (`2.65g`) | `1X2: 15.3% / 24.9% / 59.9%` (`5.4 / 4.47 / 1.66`) | `O2.5: 50.3%` | `BTTS: 48.8%` | `DC 1X: 41.5% (@2.45)` / `X2: 83.9% (@1.21)` | Top 5: `0-1` (11.9%), `1-1` (11.8%), `0-2` (11.7%), `1-2` (9.6%), `0-0` (8.2%).
-* **Oracle vNext.5 3-Head Read**: Direction `H 16 [██|▒▒▒▒|▓▓▓▓▓▓▓▓▓] A 59 (X 25)` (Winner Confidence: **🟢 72 · Clear Fav**) | Pure Goal Outlook: **Likely `2g`** (🟢 80% (4/5) | Target `2.54`, `±0.88`, Range `2-4g`) | Goal Matrix: `0g:6.8%` `1g:18.2%` `2g:24.5%` `3g:22.0%` `4g:14.8%` `5+g:13.6%` | Top-3 Consensus: `0-1 (12.8%) | 1-1 (12.3%) | 0-2 (10.1%)` (Agreement `95/100`).
-* **Full Institutional Read**: **Major Elo chasm (`231` pts to Manchester City)**. Coherent projection lands on **`0-3`** (`1X 41.5%`, `X2 83.9%`).
-
----
-
-### 4. Fulham vs Arsenal (`30 Dec 2026, 20:30 UTC`) — *Routine Match*
-* **Elo & Momentum**: **Fulham `1526.2` (`-25.6` over 5g)** vs **Arsenal `1818.8` (`-7.5` over 5g)** (`-292.6` Elo diff).
-* **Recent Form (Last 5 & Last 3)**:
-  * **Fulham**: `LDDLL` (`2/15` pts, **`4 GF / 10 GA`**, `O2.5` in `3/5`, `BTTS` in `3/5`) — *D 2-2 @ Everton (07 Dec) | L 0-2 vs Brentford (13 Dec) | L 0-3 @ Leeds (20 Dec)*.
-  * **Arsenal**: `DDWWD` (`9/15` pts, **`10 GF / 6 GA`**, `O2.5` in `2/5`, `BTTS` in `5/5`) — *W 4-1 vs Bournemouth (14 Dec) | W 3-2 vs Manchester Utd (21 Dec) | D 1-1 @ Crystal Palace (28 Dec)*.
-* **Model Profile**: Threat `◄ 26% – 74% ►` | `λH 0.63 – λA 1.84` (`2.47g`) | `1X2: 11.1% / 23.9% / 65.0%` (`6.84 / 4.65 / 1.53`) | `O2.5: 46.1%` | `BTTS: 41.8%` | `DC 1X: 36.9% (@2.77)` / `X2: 87.8% (@1.15)` | Top 5: `0-1` (14.6%), `0-2` (14.2%), `1-1` (11.0%), `0-0` (9.6%), `1-2` (8.9%).
-* **Oracle vNext.5 3-Head Read**: Direction `H 12 [██|▒▒▒▒|▓▓▓▓▓▓▓▓▓] A 63 (X 25)` (Winner Confidence: **🔥 84 · Strong Fav**) | Pure Goal Outlook: **Likely `2g`** (🟢 100% (5/5) | Target `2.26`, `±0.87`, Range `1-3g`) | Goal Matrix: `0g:8.0%` `1g:20.2%` `2g:25.5%` `3g:21.5%` `4g:13.6%` `5+g:11.2%` | Top-3 Consensus: `0-1 (15.1%) | 0-2 (12.0%) | 1-1 (11.9%)` (Agreement `95/100`).
-* **Full Institutional Read**: **Major Elo chasm (`293` pts to Arsenal)**. Coherent projection lands on **`0-2`** (`1X 36.9%`, `X2 87.8%`).
-
----
-
-### 5. Crystal Palace vs Bournemouth (`30 Dec 2026, 20:30 UTC`) — *Routine Match*
-* **Elo & Momentum**: **Crystal Palace `1522.9` (`+31.9` over 5g)** vs **Bournemouth `1616.0` (`-50.1` over 5g)** (`-93.2` Elo diff).
-* **Recent Form (Last 5 & Last 3)**:
-  * **Crystal Palace**: `DWWDD` (`9/15` pts, **`9 GF / 7 GA`**, `O2.5` in `3/5`, `BTTS` in `4/5`) — *W 1-0 vs Sunderland (17 Dec) | D 2-2 @ Sunderland (21 Dec) | D 1-1 vs Arsenal (28 Dec)*.
-  * **Bournemouth**: `LLLDL` (`1/15` pts, **`4 GF / 12 GA`**, `O2.5` in `2/5`, `BTTS` in `3/5`) — *L 2-4 @ Liverpool (17 Dec) | D 1-1 vs Coventry (20 Dec) | L 0-1 @ Tottenham (27 Dec)*.
-* **Model Profile**: Threat `◄ 40% – 60% ►` | `λH 1.12 – λA 1.66` (`2.78g`) | `1X2: 24.5% / 27.0% / 48.5%` (`3.74 / 3.87 / 2.1`) | `O2.5: 52.7%` | `BTTS: 56.1%` | `DC 1X: 52.2% (@1.9)` / `X2: 74.9% (@1.36)` | Top 5: `1-1` (12.8%), `1-2` (9.5%), `0-1` (9.2%), `0-2` (8.5%), `0-0` (7.4%).
-* **Oracle vNext.5 3-Head Read**: Direction `H 25 [████|▒▒▒▒|▓▓▓▓▓▓▓] A 48 (X 27)` (Winner Confidence: **🟡 45 · Slight Lean**) | Pure Goal Outlook: **Likely `3g`** (🟡 60% (3/5) | Target `2.59`, `±0.89`, Range `2-4g`) | Goal Matrix: `0g:6.1%` `1g:17.1%` `2g:23.9%` `3g:22.2%` `4g:15.5%` `5+g:15.1%` | Top-3 Consensus: `1-1 (13.1%) | 0-1 (10.4%) | 1-2 (9.3%)` (Agreement `96/100`).
-* **Full Institutional Read**: **Strong momentum swing to Crystal Palace** (`+31.9` vs `-50.1` Elo). Coherent projection lands on **`1-2`** (`1X 52.2%`, `X2 74.9%`).
-
----
-
-### 6. Coventry vs Brentford (`30 Dec 2026, 20:30 UTC`) — *Routine Match*
-* **Elo & Momentum**: **Coventry `1457.6` (`-14.8` over 5g)** vs **Brentford `1610.3` (`-4.7` over 5g)** (`-152.8` Elo diff).
-* **Recent Form (Last 5 & Last 3)**:
-  * **Coventry**: `WLLDL` (`4/15` pts, **`5 GF / 13 GA`**, `O2.5` in `3/5`, `BTTS` in `3/5`) — *L 0-6 vs Aston Villa (14 Dec) | D 1-1 @ Bournemouth (20 Dec) | L 1-3 vs Chelsea (28 Dec)*.
-  * **Brentford**: `DDWLD` (`6/15` pts, **`5 GF / 6 GA`**, `O2.5` in `1/5`, `BTTS` in `3/5`) — *W 2-0 @ Fulham (13 Dec) | L 1-4 vs Newcastle (19 Dec) | D 0-0 @ Ipswich (27 Dec)*.
-* **Model Profile**: Threat `◄ 37% – 63% ►` | `λH 1.17 – λA 2.03` (`3.20g`) | `1X2: 20.5% / 23.6% / 55.9%` (`4.62 / 4.26 / 1.85`) | `O2.5: 62.2%` | `BTTS: 61.3%` | `DC 1X: 45.2% (@2.22)` / `X2: 78.8% (@1.29)` | Top 5: `1-1` (10.8%), `1-2` (9.7%), `0-2` (8.3%), `0-1` (7.4%), `1-3` (6.6%).
-* **Oracle vNext.5 3-Head Read**: Direction `H 21 [███|▒▒▒▒|▓▓▓▓▓▓▓▓] A 55 (X 24)` (Winner Confidence: **🟢 67 · Clear Fav**) | Pure Goal Outlook: **Likely `3g`** (🟢 100% (5/5) | Target `3.05`, `±0.91`, Range `2-4g`) | Goal Matrix: `0g:4.0%` `1g:13.0%` `2g:20.8%` `3g:22.2%` `4g:17.9%` `5+g:22.1%` | Top-3 Consensus: `1-1 (11.0%) | 1-2 (9.6%) | 0-1 (8.4%)` (Agreement `97/100`).
-* **Full Institutional Read**: **Major Elo chasm (`153` pts to Brentford)**. High-tempo profile (`3.20g`, `O2.5 62.2%`, `BTTS 61.3%`). Coherent projection lands on **`1-2`** (`1X 45.2%`, `X2 78.8%`).
-
----
-
-### 7. Manchester Utd vs Sunderland (`30 Dec 2026, 20:30 UTC`) — *Routine Match*
-* **Elo & Momentum**: **Manchester Utd `1571.8` (`-5.8` over 5g)** vs **Sunderland `1515.6` (`+18.7` over 5g)** (`+56.2` Elo diff).
-* **Recent Form (Last 5 & Last 3)**:
-  * **Manchester Utd**: `LWLLW` (`6/15` pts, **`9 GF / 8 GA`**, `O2.5` in `4/5`, `BTTS` in `4/5`) — *L 1-2 @ Crystal Palace (14 Dec) | L 2-3 @ Arsenal (21 Dec) | W 2-0 vs Nottingham (28 Dec)*.
-  * **Sunderland**: `WDLDW` (`8/15` pts, **`7 GF / 5 GA`**, `O2.5` in `2/5`, `BTTS` in `2/5`) — *L 0-1 @ Crystal Palace (17 Dec) | D 2-2 vs Crystal Palace (21 Dec) | W 2-0 @ Everton (27 Dec)*.
-* **Model Profile**: Threat `◄ 68% – 32% ►` | `λH 1.79 – λA 0.83` (`2.62g`) | `1X2: 58.7% / 25.4% / 15.9%` (`1.6 / 4.57 / 5.89`) | `O2.5: 49.8%` | `BTTS: 49.1%` | `DC 1X: 83.1% (@1.19)` / `X2: 42.8% (@2.57)` | Top 5: `1-1` (12.1%), `1-0` (12.0%), `2-0` (11.6%), `2-1` (9.6%), `0-0` (8.4%).
-* **Oracle vNext.5 3-Head Read**: Direction `H 57 [█████████|▒▒▒▒|▓▓] A 17 (X 26)` (Winner Confidence: **🟢 68 · Clear Fav**) | Pure Goal Outlook: **Likely `3g`** (🟢 80% (4/5) | Target `2.70`, `±0.88`, Range `2-4g`) | Goal Matrix: `0g:6.9%` `1g:18.5%` `2g:24.7%` `3g:22.0%` `4g:14.7%` `5+g:13.3%` | Top-3 Consensus: `1-0 (12.7%) | 1-1 (12.5%) | 2-0 (9.9%)` (Agreement `95/100`).
-* **Full Institutional Read**: Balanced tactical profile (`68%–32%` threat, `2.62g` expected). Coherent projection lands on **`2-0`** (`1X 83.1%`, `X2 42.8%`).
-
----
-
-### 8. Newcastle vs Nottingham (`30 Dec 2026, 20:30 UTC`) — *Routine Match*
-* **Elo & Momentum**: **Newcastle `1590.6` (`+16.2` over 5g)** vs **Nottingham `1563.7` (`-1.5` over 5g)** (`+27.0` Elo diff).
-* **Recent Form (Last 5 & Last 3)**:
-  * **Newcastle**: `WLWWL` (`9/15` pts, **`10 GF / 5 GA`**, `O2.5` in `4/5`, `BTTS` in `3/5`) — *W 3-0 @ Ipswich (13 Dec) | W 4-1 @ Brentford (19 Dec) | L 1-2 vs Manchester City (27 Dec)*.
-  * **Nottingham**: `DDDWL` (`6/15` pts, **`5 GF / 6 GA`**, `O2.5` in `2/5`, `BTTS` in `3/5`) — *D 2-2 @ Sunderland (14 Dec) | W 2-1 vs Everton (21 Dec) | L 0-2 @ Manchester Utd (28 Dec)*.
-* **Model Profile**: Threat `◄ 56% – 44% ►` | `λH 1.54 – λA 1.22` (`2.76g`) | `1X2: 43.3% / 27.8% / 28.9%` (`2.17 / 3.64 / 3.58`) | `O2.5: 50.7%` | `BTTS: 56.7%` | `DC 1X: 70.7% (@1.36)` / `X2: 57.3% (@1.8)` | Top 5: `1-1` (13.2%), `2-1` (9.1%), `1-0` (8.6%), `0-0` (7.5%), `2-0` (7.4%).
-* **Oracle vNext.5 3-Head Read**: Direction `H 43 [██████|▒▒▒▒|▓▓▓▓▓] A 29 (X 28)` (Winner Confidence: **🟡 29 · Slight Lean**) | Pure Goal Outlook: **Likely `3g`** (🟢 100% (5/5) | Target `2.74`, `±0.88`, Range `2-4g`) | Goal Matrix: `0g:6.7%` `1g:18.1%` `2g:24.5%` `3g:22.1%` `4g:14.9%` `5+g:13.8%` | Top-3 Consensus: `1-1 (13.9%) | 1-0 (10.2%) | 2-1 (9.2%)` (Agreement `96/100`).
-* **Full Institutional Read**: Balanced tactical profile (`56%–44%` threat, `2.76g` expected). Coherent projection lands on **`2-1`** (`1X 70.7%`, `X2 57.3%`).
-
----
-
-### 9. Aston Villa vs Liverpool (`30 Dec 2026, 21:15 UTC`) — *Routine Match*
-* **Elo & Momentum**: **Aston Villa `1664.0` (`+35.2` over 5g)** vs **Liverpool `1677.4` (`-10.5` over 5g)** (`-13.4` Elo diff).
-* **Recent Form (Last 5 & Last 3)**:
-  * **Aston Villa**: `WDWWW` (`13/15` pts, **`15 GF / 4 GA`**, `O2.5` in `3/5`, `BTTS` in `2/5`) — *W 6-0 @ Coventry (14 Dec) | W 2-0 @ Chelsea (22 Dec) | W 2-0 vs Leeds (26 Dec)*.
-  * **Liverpool**: `LDWWD` (`8/15` pts, **`7 GF / 7 GA`**, `O2.5` in `3/5`, `BTTS` in `3/5`) — *W 4-2 vs Bournemouth (17 Dec) | W 2-1 vs Tottenham (20 Dec) | D 1-1 @ Hull (27 Dec)*.
-* **Model Profile**: Threat `◄ 48% – 52% ►` | `λH 1.51 – λA 1.62` (`3.13g`) | `1X2: 34.6% / 26.2% / 39.3%` (`2.64 / 4.06 / 2.57`) | `O2.5: 58.2%` | `BTTS: 63.6%` | `DC 1X: 60.8% (@1.6)` / `X2: 65.5% (@1.57)` | Top 5: `1-1` (11.9%), `1-2` (8.6%), `2-1` (8.0%), `2-2` (6.7%), `0-1` (6.1%).
-* **Oracle vNext.5 3-Head Read**: Direction `H 35 [█████|▒▒▒▒|▓▓▓▓▓▓] A 39 (X 26)` (Winner Confidence: **🔴 10 · Coin-Flip**) | Pure Goal Outlook: **Likely `3g`** (🟢 100% (5/5) | Target `2.90`, `±0.90`, Range `2-4g`) | Goal Matrix: `0g:4.9%` `1g:14.7%` `2g:22.2%` `3g:22.4%` `4g:16.9%` `5+g:18.8%` | Top-3 Consensus: `1-1 (12.8%) | 1-2 (9.1%) | 2-1 (8.4%)` (Agreement `95/100`).
-* **Full Institutional Read**: **Strong momentum swing to Aston Villa** (`+35.2` vs `-10.5` Elo). Coherent projection lands on **`2-2`** (`1X 60.8%`, `X2 65.5%`).
-
----
-
-### 10. Ipswich vs Chelsea (`30 Dec 2026, 21:15 UTC`) — *Routine Match*
-* **Elo & Momentum**: **Ipswich `1406.2` (`-23.1` over 5g)** vs **Chelsea `1626.9` (`+21.4` over 5g)** (`-220.7` Elo diff).
-* **Recent Form (Last 5 & Last 3)**:
-  * **Ipswich**: `LLLLD` (`1/15` pts, **`1 GF / 11 GA`**, `O2.5` in `3/5`, `BTTS` in `1/5`) — *L 0-3 vs Newcastle (13 Dec) | L 0-4 @ Brighton (21 Dec) | D 0-0 vs Brentford (27 Dec)*.
-  * **Chelsea**: `WWDLW` (`10/15` pts, **`11 GF / 7 GA`**, `O2.5` in `4/5`, `BTTS` in `3/5`) — *D 3-3 @ Manchester City (13 Dec) | L 0-2 vs Aston Villa (22 Dec) | W 3-1 @ Coventry (28 Dec)*.
-* **Model Profile**: Threat `◄ 34% – 66% ►` | `λH 1.22 – λA 2.34` (`3.56g`) | `1X2: 17.8% / 21.1% / 61.1%` (`5.39 / 4.52 / 1.69`) | `O2.5: 66.6%` | `BTTS: 65.3%` | `DC 1X: 40.4% (@2.46)` / `X2: 81.2% (@1.23)` | Top 5: `1-2` (9.4%), `1-1` (9.1%), `0-2` (7.7%), `1-3` (7.4%), `0-3` (6.0%).
-* **Oracle vNext.5 3-Head Read**: Direction `H 19 [███|▒▒▒|▓▓▓▓▓▓▓▓▓] A 60 (X 22)` (Winner Confidence: **🔥 83 · Strong Fav**) | Pure Goal Outlook: **Likely `3g`** (🟢 100% (5/5) | Target `3.15`, `±0.91`, Range `2-4g`) | Goal Matrix: `0g:3.2%` `1g:11.1%` `2g:19.1%` `3g:21.8%` `4g:18.7%` `5+g:26.1%` | Top-3 Consensus: `1-2 (10.3%) | 1-1 (10.0%) | 0-1 (7.6%)` (Agreement `95/100`).
-* **Full Institutional Read**: **Major Elo chasm (`221` pts to Chelsea)**. **Hot away momentum for Chelsea** (`+21.4` vs `-23.1` Elo). High-tempo profile (`3.56g`, `O2.5 66.6%`, `BTTS 65.3%`). Coherent projection lands on **`1-2`** (`1X 40.4%`, `X2 81.2%`).
+  * **Tottenham**: `DLLWD` (`5/15` pts, **`4 GF / 6 GA`**, `O2.5` in `1/5`, `BTTS` in `3/5`) — *L 1-2 @ Liverpool (20 Dec) | W 1-0 vs Bournemouth (27 Dec) | D 1-1 vs Brighton (30 Dec)*.
+* **Model Profile**: Threat `◄ 63% – 37% ►` | `λH 1.94 – λA 1.14` (`3.08g`) | `1X2: 54.7% / 24.2% / 21.1%` (`1.67 / 4.3 / 4.55`) | `O2.5: 59.3%` | `BTTS: 59.7%` | `DC 1X: 78.3% (@1.2)` / `X2: 46.4% (@2.21)` | Top 5: `1-1` (11.3%), `2-1` (9.8%), `2-0` (8.6%), `1-0` (8.0%), `3-1` (6.3%).
+* **Oracle vNext.5 3-Head Read**: Direction `H 54 [████████|▒▒▒▒|▓▓▓] A 22 (X 25)` (Winner Confidence: **🟢 63 · Clear Fav**) | Pure Goal Outlook: **Likely `3g`** (🟢 100% (5/5) | Target `3.01`, `±0.91`, Range `2-4g`) | Goal Matrix: `0g:4.6%` `1g:14.2%` `2g:21.8%` `3g:22.4%` `4g:17.2%` `5+g:19.7%` | Top-3 Consensus: `1-1 (11.6%) | 2-1 (9.7%) | 1-0 (9.1%)` (Agreement `97/100`).
+* **Full Institutional Read**: **Major Elo chasm (`248` pts to Manchester City)**. Coherent projection lands on **`2-1`** (`1X 78.3%`, `X2 46.4%`).
 
 ---
 
 ## Director's Final Matchday Takeaways
-1. **Fastest Tempo / Fireworks Watch**: **Ipswich vs Chelsea** (`3.56g`, `O2.5 66.6%`, Score **`1-2`**).
-2. **Tightest / Lowest-Scoring Grind**: **Hull vs Leeds** (`2.14g`, `Under 2.5 61.6%`, Score **`0-1`**).
-3. **Top BTTS Yes Read**: **Ipswich vs Chelsea** (`BTTS 65.3%`, Score **`1-2`**).
+1. **Fastest Tempo / Fireworks Watch**: **Liverpool vs Coventry** (`3.59g`, `O2.5 67.2%`, Score **`3-1`**).
+2. **Tightest / Lowest-Scoring Grind**: **Sunderland vs Hull** (`2.33g`, `Under 2.5 58.0%`, Score **`1-0`**).
+3. **Top BTTS Yes Read**: **Brighton vs Manchester Utd** (`BTTS 63.4%`, Score **`2-1`**).
