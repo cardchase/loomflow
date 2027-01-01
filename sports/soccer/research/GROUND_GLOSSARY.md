@@ -113,6 +113,15 @@ $$\Delta_{\text{swing}} = 0.56 \sqrt{\text{Var}_{\text{bins}}(G) + \sigma_{5M}^2
 * **`Chaos / Tail Watch`**: Uses the **reconciled vNext.5** tail probability $P(G \ge 4) = P(4g) + P(5\text{+g})$ (proven `-12.6 bps` EPL / `-20.5 bps` Championship across `3/3` Val folds), damped `3+` margin blowout risk $P_{\text{blow}} = 0.85 \cdot P(|H-A| \ge 3)$, and league-native Poisson percentiles anchored to each league's real historical `avg_goals`.
 * **Where Used**: [`vnext5_consensus.py`](file:///d:/Project/Desk/sports/soccer/engine/vnext5_consensus.py) & [`predict_all_upcoming_universe.py`](file:///d:/Project/Desk/sports/soccer/scripts/predict_all_upcoming_universe.py).
 
-### F. Law 11 Calibration & Automated Betting Safety Gates
-* **Hard Floors (Enforced in Code)**: `Odds ≥ 1.50`, `EV = p_model × Odds ≥ 1.05` (`+5.0%` edge), flat `1.0u` stake, `3/3` strictly positive chronological Validation folds (`≥ +0.20u` each), and **Law 11 Out-of-Sample Brier Score** beating Power-devigged Bet365 closing lines (audited via Paired Diebold-Mariano $t$-test).
+### F. Law 11 Calibration, EV vs. Vig & "When Does a Bet Get Approved?"
+* **Why a `🏆 A+ Lock` (`64%` Over 2.5) Can Still Be `PASS` (EV vs. Bookmaker Vig)**:
+  * Every bookmaker builds a **`~5%` vig (house fee)** into its odds (like paying `1.90` instead of `2.00` on a fair 50/50 coin flip).
+  * **Expected Value Formula**: $\text{EV} = p_{\text{model}} \times \text{Odds}$. You only make money long-term when $\text{EV} > 1.00$ — and we enforce a hard **margin-of-safety floor of $\text{EV} \ge 1.05$ (`+5.0%` edge)** and **`Odds ≥ 1.50`**.
+  * **Example of a `PASS` (Agreement = Vig Eats You)**: Oracle says `Over 2.5 = 63.6%` (fair break-even odds = $1/0.636 = 1.572$). Bet365 agrees and only pays `1.55`. $\text{EV} = 0.636 \times 1.55 = 0.986$ (`-1.4%` EV). Even though the bet wins `63.6%` of the time, taking `1.55` loses `-1.4u` per `100u` long-term → **`PASS`**.
+  * **Example of an `APPROVED` Bet (Disagreement Beats Vig)**:
+    1. **3-Era Stress Test (`3/3` Positive Val Folds)**: Before *any* league can bet automatically, its `900`-match Validation history is split into **3 consecutive 300-match eras** (`Fold 1: 1–300`, `Fold 2: 301–600`, `Fold 3: 601–900`). The league must finish profitable ($\ge +0.20u$) in **ALL 3 eras (`3/3`)** AND keep Val Brier within `≤ +4.0 bps` of Bet365. Failing even 1 fold locks the stream **`OFF (CAPITAL PROTECTED)`**.
+    2. **Odds Floor**: Bet365 offers `BTTS No @ 1.91` (`≥ 1.50` ✅ — Bet365 implies `~50%`).
+    3. **Model Disagreement**: Our Oracle (using zero BTTS odds) calculates `BTTS No = 56.7%` (fair odds = `1.76`).
+    4. **EV Clears `+5%` Floor**: $\text{EV} = 0.567 \times 1.91 = \mathbf{1.083}$ (**`+8.3%` EV** ✅) → **`APPROVED (ACTIONABLE | Flat 1.0u)`**!
+  * **How Sharp Desks Use `🏆 A+ Lock` When Pre-Match Odds Are Too Tight (`1.48`)**: Wait `15–20` goalless minutes in-play until Over 2.5 drifts from `1.48 → 1.85+` ($0.666 \times 1.85 = +23\%$ EV), or grab softer opening lines `48h` before kickoff.
 * **Where Used**: [`probability_gates.py`](file:///d:/Project/Desk/sports/soccer/engine/probability_gates.py), [`scoreline_harmonizer.py`](file:///d:/Project/Desk/sports/soccer/engine/scoreline_harmonizer.py), and [`vnext2_pipeline.py`](file:///d:/Project/Desk/sports/soccer/engine/vnext2_pipeline.py).

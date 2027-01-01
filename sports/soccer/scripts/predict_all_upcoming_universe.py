@@ -1590,10 +1590,14 @@ def build_universe_workbook(
          "Live Bet365 decimal odds scraped from OddsPortal.",
          "Reference prices for EV & Law 11 auditing only — NEVER leaked into model predictions.",
          "soccer_upcoming.csv", "neutral"),
-        (S1, f"{s1_col['Totals_Bet']}–{s1_col['Engine_Note']}", "Totals Bet / BTTS Bet / Engine Note", "PASS (...) or ACTIONABLE (+EV%)",
-         "Strict Law 11 automated betting gate decision (our bankroll armor).",
-         "Only fires ACTIONABLE when Odds ≥ 1.50, EV ≥ 1.05 (+5% edge), 3/3 positive Val folds & Val Brier ≤ +4.0 bps. Otherwise prints PASS with exact safety reason.",
-         "probability_gates.py", "neutral"),
+        (S1, f"{s1_col['Totals_Bet']}–{s1_col['Engine_Note']}", "Totals Bet / BTTS Bet", "PASS (Stream Gated OFF (<3/3 Pos Val Folds))",
+         "Why a 🏆 A+ Lock can still say PASS: Before ANY league is allowed to bet automatically, we test it across 3 consecutive 300-match historical Validation eras (Fold 1: 1–300, Fold 2: 301–600, Fold 3: 601–900). It MUST make profit (≥ +0.20u) in ALL 3 eras (3/3) AND stay calibrated vs Bet365. Failing even 1 era locks the stream OFF so a 1-year fluke can never drain your bankroll.",
+         "Also check EV = Model_Prob × Odds! If Oracle says 64% Over 2.5 (fair odds 1.56) and Bet365 only pays 1.55, EV = 0.64×1.55 = 0.99 (-1% EV — Bet365's 5% vig eats the profit!). Pro tip: on tight-priced 🏆 A+ Locks, wait 15–20 goalless mins in-play for odds to drift to 1.80+ or shop early opening lines.",
+         "probability_gates.py + Law 11 3-Fold Gate", "neutral"),
+        (S1, f"{s1_col['Totals_Bet']}–{s1_col['Engine_Note']}", "Totals Bet / BTTS Bet", "ACTIONABLE (+5%+ EV Approved Bet)",
+         "When a bet IS approved: (1) League passed 3/3 positive Val folds (Stream ON), (2) Odds ≥ 1.50, AND (3) Our model disagrees with Bet365 enough to beat their ~5% vig AND clear EV ≥ 1.05 (+5% net edge).",
+         "IDEAL APPROVED EXAMPLE: League passed 3/3 Val folds (e.g. Serie B / Conference League) + Bet365 offers BTTS No @ 1.91 (implying ~50%) + Oracle calculates 56.7% (fair 1.76) -> EV = 0.567 × 1.91 = 1.083 (+8.3% EV ≥ +5% floor!) -> APPROVED Flat 1.0u bet!",
+         "probability_gates.py (EV >= 1.05, Odds >= 1.50)", "green"),
 
         # --- TABS 2, 3, 4, 5 ---
         (S2, "Cols M–R", "0g | 1g | 2g | 3g | 4g | 5+g", "Full 6-Bucket Goal Probability Heatmap",
