@@ -210,6 +210,7 @@ class LeagueCustomConfig:
     coherent_bayes_w_l2: float = 0.70
     enable_vnext5: bool = False
     vnext5_swing_mult: float = 0.56
+    vnext5_min_w_dibp: float = 0.65
     notes: str = ""
 
 
@@ -410,6 +411,7 @@ def load_optional_league_custom_plugin(league_dir: Path) -> Optional[LeagueCusto
             coherent_bayes_w_l2=float(getattr(cfg, "coherent_bayes_w_l2", 0.70)),
             enable_vnext5=bool(getattr(cfg, "enable_vnext5", False)),
             vnext5_swing_mult=float(getattr(cfg, "vnext5_swing_mult", 0.56)),
+            vnext5_min_w_dibp=float(getattr(cfg, "vnext5_min_w_dibp", 0.65)),
             notes=cfg.notes,
         )
     return None
@@ -1907,6 +1909,7 @@ def run_turnkey_league_pipeline(
             coherent_bayes_w_l2=float(getattr(plugin_cfg, "coherent_bayes_w_l2", 0.70)),
             enable_vnext5=bool(getattr(plugin_cfg, "enable_vnext5", False)),
             vnext5_swing_mult=float(getattr(plugin_cfg, "vnext5_swing_mult", 0.56)),
+            vnext5_min_w_dibp=float(getattr(plugin_cfg, "vnext5_min_w_dibp", 0.65)),
             notes=plugin_cfg.notes,
         )
         cfg_src = "Custom League Plugin"
@@ -2029,7 +2032,10 @@ def run_turnkey_league_pipeline(
         if lg_cfg.enable_vnext5:
             L0_all, L0_state_full = build_layer0_season_phase_features(clean_df, getattr(fb.tracker, "cross_comp_calendar", None))
             fwd_base_tr = _solve_forward_dc_base_xgs(train_df, aux_df.iloc[:val_start].reset_index(drop=True))
-            vnext5_eng = OracleVNext5Engine(swing_mult=lg_cfg.vnext5_swing_mult).fit(
+            vnext5_eng = OracleVNext5Engine(
+                swing_mult=lg_cfg.vnext5_swing_mult,
+                min_w_dibp=lg_cfg.vnext5_min_w_dibp,
+            ).fit(
                 train_df, val_df,
                 X_tot[:val_start], X_tot[val_start:test_start],
                 L0_all[:val_start], L0_all[val_start:test_start],

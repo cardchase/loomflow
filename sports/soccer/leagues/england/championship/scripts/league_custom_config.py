@@ -46,5 +46,6 @@ LEAGUE_CUSTOM_CONFIG = LeagueCustomConfig(
     coherent_bayes_w_l2=0.70,
     enable_vnext5=True,
     vnext5_swing_mult=0.56,
+    vnext5_min_w_dibp=1.0,
     notes="Oracle vNext.5 English Championship: 46-Game Marathon Parity Regime + 5-Model Min-Delta Consensus + Goal Consensus % + Minimum-KL Reconciler + L2 Coherent Bayes.",
 )

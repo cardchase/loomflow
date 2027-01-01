@@ -490,8 +490,9 @@ class OracleVNext5Engine:
     Serializable Oracle vNext.5 3-Head Consensus + 5-Model Min-Delta Error-Correction + IPFP.
     """
 
-    def __init__(self, swing_mult: float = 0.56):
+    def __init__(self, swing_mult: float = 0.56, min_w_dibp: float = 0.65):
         self.swing_mult = float(swing_mult)
+        self.min_w_dibp = float(np.clip(min_w_dibp, 0.0, 1.0))
         self.med_tot_: Optional[np.ndarray] = None
         self.xgb_pois_: Optional[XGBRegressor] = None
         self.lgb_pois_: Optional[LGBMRegressor] = None
@@ -570,20 +571,24 @@ class OracleVNext5Engine:
 
         p_mat_va = np.column_stack([self.xgb_pois_.predict(Xt_va), self.lgb_pois_.predict(Xt_va), btot_va])
 
-        def _h2_obj(w_raw: np.ndarray) -> float:
-            # Constrain DIBP structural anchor >= 0.65 (prevents high-churn tree drift on Tier-2 leagues)
-            w_dibp = 0.65 + 0.35 / (1.0 + math.exp(-float(w_raw[2])))
-            rem = 1.0 - w_dibp
-            e0, e1 = math.exp(float(np.clip(w_raw[0], -8, 8))), math.exp(float(np.clip(w_raw[1], -8, 8)))
-            w = np.array([rem * e0 / (e0 + e1), rem * e1 / (e0 + e1), w_dibp], dtype=float)
-            mu = np.clip(p_mat_va @ w, 0.5, 6.0)
-            return float(np.mean(mu - yt_va * np.log(mu))) + 0.15 * float(np.mean(np.abs(yt_va - mu)))
+        floor = float(np.clip(getattr(self, "min_w_dibp", 0.65), 0.0, 1.0))
+        if floor >= 0.999:
+            self.w_h2_ = np.array([0.0, 0.0, 1.0], dtype=float)
+        else:
+            def _h2_obj(w_raw: np.ndarray) -> float:
+                # Constrain DIBP structural anchor >= floor (default 0.65; prevents high-churn tree drift)
+                w_dibp = floor + (1.0 - floor) / (1.0 + math.exp(-float(w_raw[2])))
+                rem = 1.0 - w_dibp
+                e0, e1 = math.exp(float(np.clip(w_raw[0], -8, 8))), math.exp(float(np.clip(w_raw[1], -8, 8)))
+                w = np.array([rem * e0 / (e0 + e1), rem * e1 / (e0 + e1), w_dibp], dtype=float)
+                mu = np.clip(p_mat_va @ w, 0.5, 6.0)
+                return float(np.mean(mu - yt_va * np.log(mu))) + 0.15 * float(np.mean(np.abs(yt_va - mu)))
 
-        res_w = minimize(_h2_obj, x0=np.array([0.5, -0.5, 0.0]), method="BFGS")
-        w_dibp = 0.65 + 0.35 / (1.0 + math.exp(-float(res_w.x[2])))
-        rem = 1.0 - w_dibp
-        e0, e1 = math.exp(float(np.clip(res_w.x[0], -8, 8))), math.exp(float(np.clip(res_w.x[1], -8, 8)))
-        self.w_h2_ = np.array([rem * e0 / (e0 + e1), rem * e1 / (e0 + e1), w_dibp], dtype=float)
+            res_w = minimize(_h2_obj, x0=np.array([0.5, -0.5, 0.0]), method="BFGS")
+            w_dibp = floor + (1.0 - floor) / (1.0 + math.exp(-float(res_w.x[2])))
+            rem = 1.0 - w_dibp
+            e0, e1 = math.exp(float(np.clip(res_w.x[0], -8, 8))), math.exp(float(np.clip(res_w.x[1], -8, 8)))
+            self.w_h2_ = np.array([rem * e0 / (e0 + e1), rem * e1 / (e0 + e1), w_dibp], dtype=float)
 
         # 2. Fit Head 2B (5-Model Min-Delta Error-Correction Residual Consensus) strictly on Train -> Val
         tr_va_df = pd.concat([train_df, val_df], ignore_index=True)

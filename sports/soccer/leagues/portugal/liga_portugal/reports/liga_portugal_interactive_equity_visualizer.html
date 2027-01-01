@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portugal Liga Portugal — Oracle Unified Single-Brain Audit (300-Match Blind Holdout)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg: #070b14;
+            --surface: #0f172a;
+            --surface-border: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --cyan: #38bdf8;
+            --emerald: #10b981;
+            --amber: #f59e0b;
+            --purple: #a855f7;
+            --indigo: #6366f1;
+            --rose: #f43f5e;
+            --slate: #64748b;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 24px;
+        }
+        .container {
+            max-width: 1380px;
+            margin: 0 auto;
+        }
+        .header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            border: 1px solid var(--surface-border);
+            border-radius: 14px;
+            padding: 24px 28px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        .header-left h1 {
+            margin: 0 0 6px 0;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            color: #ffffff;
+        }
+        .header-left p {
+            margin: 0;
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+        .badge {
+            display: inline-block;
+            background: rgba(56, 189, 248, 0.12);
+            color: var(--cyan);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            padding: 6px 14px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--surface-border);
+            border-radius: 12px;
+            padding: 20px;
+            transition: transform 0.15s ease, border-color 0.15s ease;
+        }
+        .card:hover { transform: translateY(-2px); }
+        .card-title {
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+            margin-bottom: 8px;
+        }
+        .card-val {
+            font-size: 26px;
+            font-weight: 800;
+            line-height: 1.1;
+            margin-bottom: 6px;
+        }
+        .card-sub {
+            font-size: 11px;
+            color: var(--text-secondary);
+            line-height: 1.4;
+        }
+        .chart-box {
+            background: var(--surface);
+            border: 1px solid var(--surface-border);
+            border-radius: 14px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .chart-header h3 {
+            margin: 0;
+            font-size: 16px;
+            color: #ffffff;
+        }
+        .table-box {
+            background: var(--surface);
+            border: 1px solid var(--surface-border);
+            border-radius: 14px;
+            padding: 24px;
+            margin-bottom: 24px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: left;
+        }
+        th {
+            background: #1e293b;
+            color: var(--text-secondary);
+            font-weight: 600;
+            padding: 10px 14px;
+            border-bottom: 1px solid #334155;
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+        }
+        td {
+            padding: 12px 14px;
+            border-bottom: 1px solid #1e293b;
+            color: var(--text-primary);
+        }
+        tr:hover td { background: rgba(255, 255, 255, 0.02); }
+        .policy-callout {
+            background: rgba(56, 189, 248, 0.08);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            border-radius: 10px;
+            padding: 14px 18px;
+            font-size: 13px;
+            color: #bae6fd;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-left">
+                <h1>Portugal Liga Portugal — Oracle Unified Single-Brain Audit (300-Match Blind Holdout)</h1>
+                <p>Zero-FDUK Bleed-Free SSOT | Val (675m): 0b +0.00u (+0.0%) | Combined OOS: 0b +0.00u (+0.0%)</p>
+            </div>
+            <div class="badge">PORTUGAL LIGA PORTUGAL | ORACLE UNIFIED</div>
+        </div>
+
+        <div class="grid">
+            
+        <div class="card" style="border-color: #10b981;">
+            <div class="card-title">300-Holdout PnL</div>
+            <div class="card-val" style="color: #10b981;">+0.00u</div>
+            <div class="card-sub">0 bets | +0.00% ROI (p=1.000)</div>
+        </div>
+        <div class="card" style="border-color: #38bdf8;">
+            <div class="card-title">Holdout Strike Rate</div>
+            <div class="card-val" style="color: #38bdf8;">0.0%</div>
+            <div class="card-sub">0/0 wins</div>
+        </div>
+        <div class="card" style="border-color: #f59e0b;">
+            <div class="card-title">Holdout Max DD</div>
+            <div class="card-val" style="color: #f59e0b;">0.00u</div>
+            <div class="card-sub">Flat 1.0u | Odds >= 1.50 | EV >= 5%</div>
+        </div>
+        <div class="card" style="border-color: #10b981;">
+            <div class="card-title">975 OOS Combined</div>
+            <div class="card-val" style="color: #10b981;">+0.00u</div>
+            <div class="card-sub">0b | 0.0% SR | +0.0% ROI</div>
+        </div>
+        </div>
+
+        <div class="chart-box">
+            <div class="chart-header">
+                <h3>📈 Cumulative Equity Curve (300 Matches Rolling Out-of-Sample)</h3>
+                <span style="font-size: 12px; color: var(--text-secondary);">Click legend tags to toggle series</span>
+            </div>
+            <canvas id="equityChart" height="95"></canvas>
+        </div>
+
+        <div class="chart-box">
+            <div class="chart-header">
+                <h3>📉 Underwater Drawdown Profile (Units from Equity Peak)</h3>
+                <span style="font-size: 12px; color: var(--text-secondary);">Dynamic Risk & Recovery Profiling</span>
+            </div>
+            <canvas id="drawdownChart" height="65"></canvas>
+        </div>
+
+        <div class="table-box">
+            <h3 style="margin-top:0; margin-bottom: 16px; font-size: 16px;">⚖️ Performance Audit & Stream Breakdown</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Execution Stream</th>
+                        <th>Quant Strategy Engine</th>
+                        <th>Bets</th>
+                        <th>Wins</th>
+                        <th>Strike Rate</th>
+                        <th>Staked</th>
+                        <th>Net Profit</th>
+                        <th>ROI %</th>
+                        <th>Max Drawdown</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    
+        <tr style="background: transparent;">
+            <td><strong style="color: var(--text-primary); font-weight: normal;">Unified Totals</strong></td>
+            <td style="color: var(--text-secondary);">Stream Gated OFF (<3/3 Pos Val Folds @ EV>=4%)</td>
+            <td style="font-weight: normal;">0</td>
+            <td style="font-weight: normal;">0</td>
+            <td style="font-weight: normal; color: var(--emerald);">0.0%</td>
+            <td>0.0u</td>
+            <td style="font-weight: normal; color: var(--emerald);">+0.00u</td>
+            <td style="font-weight: normal; color: var(--emerald);">+0.00%</td>
+            <td style="font-weight: normal; color: var(--text-secondary);">0.00u</td>
+        </tr>
+        <tr style="background: transparent;">
+            <td><strong style="color: var(--text-primary); font-weight: normal;">Unified BTTS</strong></td>
+            <td style="color: var(--text-secondary);">Stream Gated OFF (<3/3 Pos Val Folds @ EV>=4%)</td>
+            <td style="font-weight: normal;">0</td>
+            <td style="font-weight: normal;">0</td>
+            <td style="font-weight: normal; color: var(--emerald);">0.0%</td>
+            <td>0.0u</td>
+            <td style="font-weight: normal; color: var(--emerald);">+0.00u</td>
+            <td style="font-weight: normal; color: var(--emerald);">+0.00%</td>
+            <td style="font-weight: normal; color: var(--text-secondary);">0.00u</td>
+        </tr>
+        <tr style="background: transparent;">
+            <td><strong style="color: var(--text-primary); font-weight: normal;">Double Chance</strong></td>
+            <td style="color: var(--text-secondary);">GATED OFF (Law 11 Vig Protection)</td>
+            <td style="font-weight: normal;">0</td>
+            <td style="font-weight: normal;">0</td>
+            <td style="font-weight: normal; color: var(--emerald);">0.0%</td>
+            <td>0.0u</td>
+            <td style="font-weight: normal; color: var(--emerald);">+0.00u</td>
+            <td style="font-weight: normal; color: var(--emerald);">+0.00%</td>
+            <td style="font-weight: normal; color: var(--text-secondary);">0.00u</td>
+        </tr>
+        <tr style="background: transparent;">
+            <td><strong style="color: var(--text-primary); font-weight: bold;">BLIND 300-HOLDOUT TOTAL</strong></td>
+            <td style="color: var(--text-secondary);">Unified Single-Brain | EV >= 5% | Zero Split-Brain</td>
+            <td style="font-weight: bold;">0</td>
+            <td style="font-weight: bold;">0</td>
+            <td style="font-weight: bold; color: var(--emerald);">0.0%</td>
+            <td>0.0u</td>
+            <td style="font-weight: bold; color: #10b981;">+0.00u</td>
+            <td style="font-weight: bold; color: #10b981;">+0.00%</td>
+            <td style="font-weight: bold; color: var(--text-secondary);">0.00u</td>
+        </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="policy-callout">
+            100% Zero-FDUK Bleed-Free SSOT | Flat 1.0u | Odds >= 1.50 | EV >= 1.05 | 3/3 Val Fold Gate | Paired DM & PnL p-values
+        </div>
+    </div>
+
+    <script>
+        const labels = ["#1 2025-12-16", "#2 2025-12-19", "#3 2025-12-20", "#4 2025-12-21", "#5 2025-12-21", "#6 2025-12-22", "#7 2025-12-22", "#8 2025-12-22", "#9 2025-12-23", "#10 2025-12-23", "#11 2025-12-24", "#12 2025-12-28", "#13 2025-12-28", "#14 2025-12-29", "#15 2025-12-29", "#16 2025-12-29", "#17 2025-12-29", "#18 2025-12-30", "#19 2026-01-03", "#20 2026-01-04", "#21 2026-01-04", "#22 2026-01-04", "#23 2026-01-05", "#24 2026-01-05", "#25 2026-01-05", "#26 2026-01-12", "#27 2026-01-17", "#28 2026-01-18", "#29 2026-01-18", "#30 2026-01-18", "#31 2026-01-19", "#32 2026-01-19", "#33 2026-01-19", "#34 2026-01-20", "#35 2026-01-24", "#36 2026-01-25", "#37 2026-01-25", "#38 2026-01-25", "#39 2026-01-26", "#40 2026-01-26", "#41 2026-01-26", "#42 2026-01-27", "#43 2026-01-31", "#44 2026-02-01", "#45 2026-02-01", "#46 2026-02-01", "#47 2026-02-02", "#48 2026-02-02", "#49 2026-02-03", "#50 2026-02-03", "#51 2026-02-08", "#52 2026-02-08", "#53 2026-02-08", "#54 2026-02-08", "#55 2026-02-09", "#56 2026-02-09", "#57 2026-02-09", "#58 2026-02-10", "#59 2026-02-10", "#60 2026-02-14", "#61 2026-02-15", "#62 2026-02-15", "#63 2026-02-16", "#64 2026-02-16", "#65 2026-02-17", "#66 2026-02-21", "#67 2026-02-22", "#68 2026-02-22", "#69 2026-02-22", "#70 2026-02-22", "#71 2026-02-22", "#72 2026-02-23", "#73 2026-02-23", "#74 2026-02-24", "#75 2026-02-28", "#76 2026-02-28", "#77 2026-03-01", "#78 2026-03-01", "#79 2026-03-01", "#80 2026-03-02", "#81 2026-03-02", "#82 2026-03-02", "#83 2026-03-03", "#84 2026-03-07", "#85 2026-03-08", "#86 2026-03-08", "#87 2026-03-08", "#88 2026-03-09", "#89 2026-03-09", "#90 2026-03-15", "#91 2026-03-15", "#92 2026-03-16", "#93 2026-03-16", "#94 2026-03-16", "#95 2026-03-16", "#96 2026-03-21", "#97 2026-03-22", "#98 2026-03-22", "#99 2026-03-22", "#100 2026-03-22", "#101 2026-03-23", "#102 2026-03-23", "#103 2026-03-23", "#104 2026-04-04", "#105 2026-04-04", "#106 2026-04-04", "#107 2026-04-05", "#108 2026-04-05", "#109 2026-04-05", "#110 2026-04-07", "#111 2026-04-07", "#112 2026-04-11", "#113 2026-04-12", "#114 2026-04-12", "#115 2026-04-12", "#116 2026-04-13", "#117 2026-04-13", "#118 2026-04-13", "#119 2026-04-13", "#120 2026-04-14", "#121 2026-04-18", "#122 2026-04-19", "#123 2026-04-19", "#124 2026-04-19", "#125 2026-04-20", "#126 2026-04-20", "#127 2026-04-20", "#128 2026-04-20", "#129 2026-04-21", "#130 2026-04-24", "#131 2026-04-25", "#132 2026-04-26", "#133 2026-04-26", "#134 2026-04-27", "#135 2026-04-27", "#136 2026-04-27", "#137 2026-04-27", "#138 2026-04-28", "#139 2026-04-30", "#140 2026-05-03", "#141 2026-05-03", "#142 2026-05-03", "#143 2026-05-03", "#144 2026-05-03", "#145 2026-05-04", "#146 2026-05-04", "#147 2026-05-04", "#148 2026-05-05", "#149 2026-05-11", "#150 2026-05-11", "#151 2026-05-12", "#152 2026-05-12", "#153 2026-05-12", "#154 2026-05-12", "#155 2026-05-12", "#156 2026-05-12", "#157 2026-05-12", "#158 2026-05-17", "#159 2026-05-17", "#160 2026-05-17", "#161 2026-05-17", "#162 2026-05-17", "#163 2026-05-17", "#164 2026-05-17", "#165 2026-05-17", "#166 2026-08-08", "#167 2026-08-09", "#168 2026-08-09", "#169 2026-08-09", "#170 2026-08-10", "#171 2026-08-10", "#172 2026-08-10", "#173 2026-08-10", "#174 2026-08-11", "#175 2026-08-15", "#176 2026-08-16", "#177 2026-08-16", "#178 2026-08-16", "#179 2026-08-17", "#180 2026-08-17", "#181 2026-08-17", "#182 2026-08-18", "#183 2026-08-23", "#184 2026-08-23", "#185 2026-08-23", "#186 2026-08-24", "#187 2026-08-24", "#188 2026-08-24", "#189 2026-08-25", "#190 2026-08-29", "#191 2026-08-30", "#192 2026-08-30", "#193 2026-08-30", "#194 2026-08-31", "#195 2026-08-31", "#196 2026-08-31", "#197 2026-09-01", "#198 2026-09-01", "#199 2026-09-05", "#200 2026-09-06", "#201 2026-09-06", "#202 2026-09-06", "#203 2026-09-06", "#204 2026-09-07", "#205 2026-09-07", "#206 2026-09-07", "#207 2026-09-08", "#208 2026-09-10", "#209 2026-09-11", "#210 2026-09-13", "#211 2026-09-13", "#212 2026-09-13", "#213 2026-09-14", "#214 2026-09-14", "#215 2026-09-15", "#216 2026-09-15", "#217 2026-09-15", "#218 2026-09-20", "#219 2026-09-20", "#220 2026-09-20", "#221 2026-09-20", "#222 2026-09-21", "#223 2026-09-21", "#224 2026-09-21", "#225 2026-09-21", "#226 2026-10-10", "#227 2026-10-10", "#228 2026-10-11", "#229 2026-10-11", "#230 2026-10-11", "#231 2026-10-12", "#232 2026-10-12", "#233 2026-10-12", "#234 2026-10-13", "#235 2026-10-24", "#236 2026-10-25", "#237 2026-10-25", "#238 2026-10-25", "#239 2026-10-26", "#240 2026-10-26", "#241 2026-10-26", "#242 2026-10-26", "#243 2026-10-27", "#244 2026-10-28", "#245 2026-10-29", "#246 2026-10-31", "#247 2026-11-01", "#248 2026-11-01", "#249 2026-11-02", "#250 2026-11-02", "#251 2026-11-02", "#252 2026-11-02", "#253 2026-11-03", "#254 2026-11-03", "#255 2026-11-07", "#256 2026-11-08", "#257 2026-11-08", "#258 2026-11-09", "#259 2026-11-09", "#260 2026-11-09", "#261 2026-11-09", "#262 2026-11-09", "#263 2026-11-22", "#264 2026-11-28", "#265 2026-11-29", "#266 2026-11-29", "#267 2026-11-29", "#268 2026-11-29", "#269 2026-11-30", "#270 2026-11-30", "#271 2026-12-01", "#272 2026-12-01", "#273 2026-12-07", "#274 2026-12-07", "#275 2026-12-08", "#276 2026-12-12", "#277 2026-12-13", "#278 2026-12-13", "#279 2026-12-13", "#280 2026-12-14", "#281 2026-12-14", "#282 2026-12-14", "#283 2026-12-14", "#284 2026-12-15", "#285 2026-12-20", "#286 2026-12-20", "#287 2026-12-21", "#288 2026-12-21", "#289 2026-12-21", "#290 2026-12-22", "#291 2026-12-22", "#292 2026-12-23", "#293 2026-12-23", "#294 2026-12-28", "#295 2026-12-29", "#296 2026-12-29", "#297 2026-12-29", "#298 2026-12-30", "#299 2026-12-30", "#300 2026-12-31"];
+        
+        // Equity Chart
+        const ctxEq = document.getElementById('equityChart').getContext('2d');
+        new Chart(ctxEq, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{"label": "Portugal Liga Portugal Unified Equity (u)", "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "borderColor": "#10b981", "backgroundColor": "rgba(16,185,129,0.12)", "fill": true, "tension": 0.2}]
+            },
+            options: {
+                responsive: true,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { color: '#cbd5e1', font: { size: 12, weight: 600 }, padding: 14, usePointStyle: true }
+                    },
+                    tooltip: {
+                        backgroundColor: '#1e293b',
+                        titleColor: '#f8fafc',
+                        bodyColor: '#cbd5e1',
+                        borderColor: '#334155',
+                        borderWidth: 1,
+                        padding: 10,
+                        callbacks: {
+                            label: function(ctx) {
+                                return ctx.dataset.label + ': ' + (ctx.parsed.y >= 0 ? '+' : '') + ctx.parsed.y.toFixed(2) + 'u';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', maxTicksLimit: 15 } },
+                    y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', callback: v => (v >= 0 ? '+' : '') + v + 'u' } }
+                }
+            }
+        });
+
+        // Drawdown Chart
+        const ctxDd = document.getElementById('drawdownChart').getContext('2d');
+        new Chart(ctxDd, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{"label": "Underwater Drawdown (u)", "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "borderColor": "#ef4444", "backgroundColor": "rgba(239,68,68,0.15)", "fill": true, "tension": 0.2}]
+            },
+            options: {
+                responsive: true,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { color: '#cbd5e1', font: { size: 12, weight: 600 }, padding: 14, usePointStyle: true }
+                    },
+                    tooltip: {
+                        backgroundColor: '#1e293b',
+                        titleColor: '#f8fafc',
+                        bodyColor: '#cbd5e1',
+                        borderColor: '#334155',
+                        borderWidth: 1,
+                        padding: 10,
+                        callbacks: {
+                            label: function(ctx) {
+                                return ctx.dataset.label + ': ' + ctx.parsed.y.toFixed(2) + 'u';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', maxTicksLimit: 15 } },
+                    y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', callback: v => v + 'u' }, max: 0 }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,402 @@
+{
+  "league_key": "portugal_liga_portugal",
+  "display": "Portugal Liga Portugal",
+  "country": "Portugal",
+  "category": "Tier 1",
+  "version": "Oracle Unified Single-Brain (Zero-FDUK vNext.3)",
+  "deployment_status": "CAPITAL PROTECTED (0 Active Streams \u2014 Failed 3/3 Val Folds @ EV>=5%)",
+  "sanitization": {
+    "league": "portugal_liga_portugal",
+    "initial_rows": 14658,
+    "final_rows": 1428,
+    "comp_dropped": 12516,
+    "year_dropped": 309,
+    "dups_dropped": 0,
+    "et_or_offseason_dropped": 151,
+    "roster_bleed_dropped": 171,
+    "round_robin_cup_dropped": 83,
+    "shootout_90m_restored": 0,
+    "ou25_nulled": 9,
+    "ou15_nulled": 2,
+    "ou35_nulled": 5,
+    "btts_nulled": 0,
+    "1x2_nulled": 4,
+    "dc_nulled": 27,
+    "dnb_nulled": 2
+  },
+  "n_train": 453,
+  "n_val": 675,
+  "n_test": 300,
+  "test_start": "2025-12-16",
+  "test_end": "2026-12-31",
+  "league_dna": {
+    "avg_goals": 2.623,
+    "overdispersion_ratio": 1.024,
+    "draw_pct": 19.0,
+    "over25_pct": 48.8,
+    "btts_pct": 46.1,
+    "zero_or_one_goal_pct": 29.6,
+    "home_win_minus_away_pct": 21.9,
+    "ou25_chalk_lt_150_pct": 6.2
+  },
+  "league_regime": {
+    "mode": "balanced_elite",
+    "description": "Portuguese Liga Portugal Bimodal Big-3 Dominance, Strong Home Advantage & Atlantic Winter Regime",
+    "dc_xi": 0.002,
+    "top_k_features": 46,
+    "source": "Custom League Plugin"
+  },
+  "coherent_physics": {
+    "rho": 0.1,
+    "dispersion": 0.0,
+    "w_sdc_tot": 1.0,
+    "temp_tot": 1.0,
+    "w_sdc_bt": 1.0,
+    "temp_bt": 1.0
+  },
+  "top4_models": {
+    "totals": [
+      "ENetLogit-Slow",
+      "ETBin-Slow",
+      "HurdleGLM-Slow",
+      "RBFSVM-Med"
+    ],
+    "btts": [
+      "XGBFact-Fast",
+      "ENetBin-Slow",
+      "SVMFact-Med",
+      "LGBFact-Slow"
+    ]
+  },
+  "stream_gates": {
+    "totals": {
+      "enabled": false,
+      "min_ev": 1.05,
+      "max_ev": 1.25,
+      "max_odds": 2.6,
+      "min_prob": 0.48,
+      "discipline_gate": "none",
+      "val_folds": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "val_pos_folds": 0
+    },
+    "btts": {
+      "enabled": false,
+      "min_ev": 1.05,
+      "max_ev": 1.25,
+      "max_odds": 2.6,
+      "min_prob": 0.48,
+      "discipline_gate": "none",
+      "val_folds": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "val_pos_folds": 0
+    }
+  },
+  "val_summary": {
+    "bets": 0,
+    "wins": 0,
+    "strike_rate": 0.0,
+    "net_profit": 0.0,
+    "roi": 0.0,
+    "max_drawdown": 0.0,
+    "t_stat": 0.0,
+    "p_value": 1.0
+  },
+  "val_streams": {
+    "totals": {
+      "bets": 0,
+      "wins": 0,
+      "strike_rate": 0.0,
+      "net_profit": 0.0,
+      "roi": 0.0,
+      "max_drawdown": 0.0,
+      "folds": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pos_folds": 0,
+      "t_stat": 0.0,
+      "p_value": 1.0,
+      "sides": {}
+    },
+    "btts": {
+      "bets": 0,
+      "wins": 0,
+      "strike_rate": 0.0,
+      "net_profit": 0.0,
+      "roi": 0.0,
+      "max_drawdown": 0.0,
+      "folds": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pos_folds": 0,
+      "t_stat": 0.0,
+      "p_value": 1.0,
+      "sides": {}
+    }
+  },
+  "streams": {
+    "dc": {
+      "bets": 0,
+      "wins": 0,
+      "strike_rate": 0.0,
+      "staked": 0.0,
+      "net_profit": 0.0,
+      "roi": 0.0,
+      "max_drawdown": 0.0
+    },
+    "totals": {
+      "bets": 0,
+      "wins": 0,
+      "strike_rate": 0.0,
+      "net_profit": 0.0,
+      "roi": 0.0,
+      "max_drawdown": 0.0,
+      "folds": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pos_folds": 0,
+      "t_stat": 0.0,
+      "p_value": 1.0,
+      "sides": {}
+    },
+    "btts": {
+      "bets": 0,
+      "wins": 0,
+      "strike_rate": 0.0,
+      "net_profit": 0.0,
+      "roi": 0.0,
+      "max_drawdown": 0.0,
+      "folds": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pos_folds": 0,
+      "t_stat": 0.0,
+      "p_value": 1.0,
+      "sides": {}
+    }
+  },
+  "total": {
+    "bets": 0,
+    "wins": 0,
+    "strike_rate": 0.0,
+    "net_profit": 0.0,
+    "roi": 0.0,
+    "max_drawdown": 0.0,
+    "t_stat": 0.0,
+    "p_value": 1.0
+  },
+  "combined_oos": {
+    "matches": 975,
+    "bets": 0,
+    "wins": 0,
+    "strike_rate": 0.0,
+    "net_profit": 0.0,
+    "roi": 0.0
+  },
+  "calibration_val": {
+    "Totals Over 2.5": {
+      "n": 673,
+      "brier_mod": 0.23089,
+      "brier_mkt": 0.23112,
+      "delta_bps": -2.3,
+      "dm_t": -0.481,
+      "dm_p": 0.6307,
+      "ll_mod": 0.65396,
+      "ll_mkt": 0.65435,
+      "beats_point": true,
+      "beats_sig_10pct": false
+    },
+    "BTTS Yes": {
+      "n": 674,
+      "brier_mod": 0.24843,
+      "brier_mkt": 0.24827,
+      "delta_bps": 1.6,
+      "dm_t": 0.301,
+      "dm_p": 0.7639,
+      "ll_mod": 0.68998,
+      "ll_mkt": 0.68973,
+      "beats_point": false,
+      "beats_sig_10pct": false
+    }
+  },
+  "calibration": {
+    "Double Chance 1X": {
+      "n": 295,
+      "brier_mod": 0.16846,
+      "brier_mkt": 0.16828,
+      "delta_bps": 1.8,
+      "dm_t": 0.22,
+      "dm_p": 0.826,
+      "ll_mod": 0.50537,
+      "ll_mkt": 0.5064,
+      "beats_point": false,
+      "beats_sig_10pct": false
+    },
+    "Double Chance X2": {
+      "n": 295,
+      "brier_mod": 0.18446,
+      "brier_mkt": 0.18305,
+      "delta_bps": 14.2,
+      "dm_t": 1.827,
+      "dm_p": 0.0688,
+      "ll_mod": 0.54732,
+      "ll_mkt": 0.54369,
+      "beats_point": false,
+      "beats_sig_10pct": false
+    },
+    "Totals Over 2.5": {
+      "n": 298,
+      "brier_mod": 0.24122,
+      "brier_mkt": 0.24245,
+      "delta_bps": -12.3,
+      "dm_t": -1.116,
+      "dm_p": 0.2655,
+      "ll_mod": 0.67531,
+      "ll_mkt": 0.67776,
+      "beats_point": true,
+      "beats_sig_10pct": false
+    },
+    "BTTS Yes": {
+      "n": 297,
+      "brier_mod": 0.24799,
+      "brier_mkt": 0.24743,
+      "delta_bps": 5.6,
+      "dm_t": 0.546,
+      "dm_p": 0.5856,
+      "ll_mod": 0.6892,
+      "ll_mkt": 0.68797,
+      "beats_point": false,
+      "beats_sig_10pct": false
+    }
+  },
+  "eyeball_audit": {
+    "exact_hits": 37,
+    "exact_pct": 12.3,
+    "dir_hits": 167,
+    "dir_pct": 55.7,
+    "flips": 36,
+    "flip_pct": 12.0,
+    "pred_home_pct": 48.3,
+    "pred_draw_pct": 22.3,
+    "pred_away_pct": 29.3,
+    "act_home_pct": 43.7,
+    "act_draw_pct": 25.3,
+    "act_away_pct": 31.0,
+    "unique_mls": 16,
+    "mls_distribution": {
+      "1-1": 41,
+      "1-0": 40,
+      "3-0": 39,
+      "2-1": 37,
+      "0-3": 24,
+      "0-1": 23,
+      "1-2": 20,
+      "0-0": 19,
+      "2-0": 18,
+      "0-2": 15,
+      "3-1": 8,
+      "2-2": 7,
+      "1-3": 5,
+      "4-0": 2,
+      "4-1": 1,
+      "0-4": 1
+    },
+    "actual_top_scores": {
+      "1-0": 32,
+      "1-1": 28,
+      "2-2": 27,
+      "1-2": 26,
+      "0-1": 26,
+      "2-1": 21,
+      "2-0": 18,
+      "3-1": 17
+    },
+    "tails": {
+      "top_10": {
+        "ov_mod": 70.0,
+        "ov_mkt": 70.0,
+        "un_mod": 70.0,
+        "un_mkt": 60.0,
+        "bt_mod": 50.0,
+        "bt_mkt": 50.0
+      },
+      "top_20": {
+        "ov_mod": 75.0,
+        "ov_mkt": 75.0,
+        "un_mod": 65.0,
+        "un_mkt": 75.0,
+        "bt_mod": 55.0,
+        "bt_mkt": 50.0
+      },
+      "top_30": {
+        "ov_mod": 70.0,
+        "ov_mkt": 70.0,
+        "un_mod": 70.0,
+        "un_mkt": 73.3,
+        "bt_mod": 56.7,
+        "bt_mkt": 60.0
+      }
+    },
+    "shock_alerts": {
+      "Bookie Flip (News/Injury)": {
+        "n": 23,
+        "avg_goals": 3.0,
+        "ov25_pct": 73.9,
+        "btts_pct": 73.9,
+        "draw_pct": 8.7
+      },
+      "Goal-Fest Alert": {
+        "n": 46,
+        "avg_goals": 3.13,
+        "ov25_pct": 67.4,
+        "btts_pct": 47.8,
+        "draw_pct": 8.7
+      },
+      "Heavy Favorite": {
+        "n": 21,
+        "avg_goals": 3.48,
+        "ov25_pct": 71.4,
+        "btts_pct": 57.1,
+        "draw_pct": 19.0
+      },
+      "Line Move (Draw Risk)": {
+        "n": 14,
+        "avg_goals": 3.0,
+        "ov25_pct": 64.3,
+        "btts_pct": 64.3,
+        "draw_pct": 28.6
+      },
+      "Routine Match": {
+        "n": 106,
+        "avg_goals": 2.58,
+        "ov25_pct": 49.1,
+        "btts_pct": 45.3,
+        "draw_pct": 26.4
+      },
+      "Tight Grind Alert": {
+        "n": 90,
+        "avg_goals": 2.53,
+        "ov25_pct": 47.8,
+        "btts_pct": 54.4,
+        "draw_pct": 37.8
+      }
+    },
+    "dc_contradictions": 0
+  },
+  "bundle_path": "sports\\soccer\\leagues\\portugal\\liga_portugal\\models\\champion_bundle.joblib",
+  "workbook_path": "sports\\soccer\\leagues\\portugal\\liga_portugal\\reports\\liga_portugal_season_audit_300_matches.xlsx"
+}
