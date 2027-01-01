@@ -11,7 +11,7 @@
 | :--- | :--- | :--- |
 | **`🏆 A+ Lock` / `⭐ A Strong` / `🟡 B Lean` / `⚪ C Pass` / `⚪ Vanilla`** | **1-Click Master Conviction Grade** *(Val-verified across 1,800 matches)*: Rolls Tier 1 + `Model Agreement` + `Goal Consensus` + Strong Pillars into **one** shortlist dropdown. | Col `H` (Sheet 1) |
 | **`⭐ EPL ORACLE (Tier 1)`** *(Emerald Row)* | Crown-Jewel Premier League model (`Oracle vNext.5`: 3-Head + 5-Model Consensus + IPFP + L2 Coherent Bayes). | Col `A` (all tabs) |
-| **`🟢 TRAINED ORACLE (Tier 1)`** *(Mint Row)* | Dedicated league-trained Oracle bundle (`Championship`, `Serie A`, `Ligue 1`, `A-League` on vNext.5; 10 more Green Tier leagues on vNext.3/vNext.4). | Col `A` (all tabs) |
+| **`🟢 TRAINED ORACLE (Tier 1)`** *(Mint Row)* | Dedicated league-trained Oracle vNext.5 bundle (all Green Tier leagues run custom league-native vNext.5 plugins). | Col `A` (all tabs) |
 | **`⚪ VANILLA DC (Universe)`** *(White/Grey Row)* | Global non-trained match scored via Market-Implied Dixon-Coles (forecast-only, never bets). | Col `A` (all tabs) |
 | **`🟢 96 │ W✓ G✓ B✓`** | **Model Agreement**: All 3 Heads (**W**inner, **G**oals, **B**TTS) fit cleanly into one scoreline grid with zero friction (`Score ≥ 96`). | Col `H` (Sheet 1) & Tab 3 |
 | **`🟡 92 │ W✓ G↓ B✓`** | Mild tug-of-war (`Score 90–95`). Arrow pinpoints the exact pulling head (`G↓` = ML Goals pulling lower than Dixon-Coles, `G↑` = higher, `B↓/B↑` = BTTS pull, `W!` = Winner shift). | Col `H` (Sheet 1) & Tab 3 |
@@ -125,3 +125,14 @@ $$\Delta_{\text{swing}} = 0.56 \sqrt{\text{Var}_{\text{bins}}(G) + \sigma_{5M}^2
     4. **EV Clears `+5%` Floor**: $\text{EV} = 0.567 \times 1.91 = \mathbf{1.083}$ (**`+8.3%` EV** ✅) → **`APPROVED (ACTIONABLE | Flat 1.0u)`**!
   * **How Sharp Desks Use `🏆 A+ Lock` When Pre-Match Odds Are Too Tight (`1.48`)**: Wait `15–20` goalless minutes in-play until Over 2.5 drifts from `1.48 → 1.85+` ($0.666 \times 1.85 = +23\%$ EV), or grab softer opening lines `48h` before kickoff.
 * **Where Used**: [`probability_gates.py`](file:///d:/Project/Desk/sports/soccer/engine/probability_gates.py), [`scoreline_harmonizer.py`](file:///d:/Project/Desk/sports/soccer/engine/scoreline_harmonizer.py), and [`vnext2_pipeline.py`](file:///d:/Project/Desk/sports/soccer/engine/vnext2_pipeline.py).
+
+### G. Brier Score & Negative `bps` (Law 11 Accuracy vs. Bet365 Closing Line)
+* **Plain English**: **Brier Score** is the probability-forecasting equivalent of a **golf score** — it measures average squared prediction error, so **lower is better** (`0.0000` = perfect crystal ball; `0.2500` = 50/50 coin flip).
+* **What `bps` Means**: **`1 bp` (basis point) = `0.0001`**. We compare our out-of-sample Brier Score directly against Bet365's Power-devigged closing line:
+$$\Delta\text{Brier (bps)} = \big(\text{Brier}_{\text{Oracle}} - \text{Brier}_{\text{Bet365 Closing}}\big) \times 10{,}000$$
+* **Negative `bps` = GOOD | Positive `bps` = BAD**:
+  * **Negative (e.g., `-13.5 bps`)**: Our error is **smaller** than Bet365's closing line — Oracle out-predicted the closing market *without even seeing that market's odds* (e.g., `Italy Serie B -13.5 / -15.9 bps`, `Japan J1 -11.9 / -10.6 bps`, `EPL -2.9 / -9.6 bps`).
+  * **`0.0 bps`**: Dead heat with Bet365's closing line.
+  * **Positive (e.g., `+26.7 bps`)**: Bet365's closing line was sharper than our model on that market.
+* **Brier vs. Closing-Line PnL**: Beating Bet365's closing Brier proves genuine forecasting skill, but does **not** automatically trigger bets — a live bet must *also* overcome Bet365's `~5%` closing vig **and** clear our `+5%` EV safety floor (`EV ≥ 1.05`) across `3/3` positive Validation folds.
+* **Where Used**: [`vnext2_pipeline.py`](file:///d:/Project/Desk/sports/soccer/engine/vnext2_pipeline.py) (`Paired Diebold-Mariano` Law 11 audit on Sheet 3 of every league workbook) & [`oracle_champions_registry.json`](file:///d:/Project/Desk/sports/soccer/reports/oracle_champions_registry.json).

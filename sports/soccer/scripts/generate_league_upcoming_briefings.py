@@ -31,6 +31,7 @@ if str(ROOT) not in sys.path:
 
 from sports.soccer.engine.briefing_html_builder import convert_markdown_briefing_to_html
 from sports.soccer.engine.competition_registry import GREEN_54_LIST, resolve_competition
+from sports.soccer.engine.data_sanitizer import canonicalize_team_name
 from sports.soccer.engine.scoreline_harmonizer import harmonize_scoreline_matrix
 from sports.soccer.engine.vnext2_pipeline import (
     _build_upgraded_dibp_matrix,
@@ -147,6 +148,8 @@ def generate_for_league(spec, up_df: pd.DataFrame, reg_entry: Dict) -> Tuple[Pat
     _, elo_hist = _compute_live_elo(hist)
 
     sub_up = up_df.copy().reset_index(drop=True)
+    sub_up["HomeTeam"] = sub_up["HomeTeam"].astype(str).map(canonicalize_team_name)
+    sub_up["AwayTeam"] = sub_up["AwayTeam"].astype(str).map(canonicalize_team_name)
     preds = pd.DataFrame(bundle.predict_upcoming(sub_up))
 
     # Save per-league upcoming predictions CSV

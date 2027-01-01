@@ -1598,6 +1598,10 @@ def build_universe_workbook(
          "When a bet IS approved: (1) League passed 3/3 positive Val folds (Stream ON), (2) Odds ≥ 1.50, AND (3) Our model disagrees with Bet365 enough to beat their ~5% vig AND clear EV ≥ 1.05 (+5% net edge).",
          "IDEAL APPROVED EXAMPLE: League passed 3/3 Val folds (e.g. Serie B / Conference League) + Bet365 offers BTTS No @ 1.91 (implying ~50%) + Oracle calculates 56.7% (fair 1.76) -> EV = 0.567 × 1.91 = 1.083 (+8.3% EV ≥ +5% floor!) -> APPROVED Flat 1.0u bet!",
          "probability_gates.py (EV >= 1.05, Odds >= 1.50)", "green"),
+        ("Law 11 Audit", "Audit Workbooks", "Brier Score & Negative bps", "Negative bps = GOOD | Positive bps = BAD",
+         "Brier Score is a 'golf score' for probability error (0.0000 = perfect, 0.2500 = coin flip; LOWER IS BETTER). 1 bp = 0.0001. Delta bps = (Oracle Brier − Bet365 Closing Brier) × 10,000.",
+         "NEGATIVE bps (e.g. Serie B -13.5/-15.9, J1 -11.9/-10.6, EPL -2.9/-9.6) means Oracle beat Bet365's closing accuracy with ZERO target-market odds! POSITIVE bps means Bet365 was sharper. Note: beating closing Brier proves skill, while automated bets still require beating ~5% vig + 5% EV floor across 3/3 Val folds.",
+         "vnext2_pipeline.py (Law 11 Paired DM Test)", "green"),
 
         # --- TABS 2, 3, 4, 5 ---
         (S2, "Cols M–R", "0g | 1g | 2g | 3g | 4g | 5+g", "Full 6-Bucket Goal Probability Heatmap",
